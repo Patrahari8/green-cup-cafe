@@ -4,6 +4,7 @@ import { Search, X, Plus } from 'lucide-react';
 import { useMenu, useSettings } from '@/app/contexts';
 import { useCartStore } from '@/store/cartStore';
 import { useCanOrder } from '@/hooks/useCanOrder';
+import { IS_STATIC } from '@/utils/appMode';
 import { formatPaise } from '@/utils/money';
 import { VegMark } from '@/components/VegMark';
 import { QuantityStepper } from '@/components/QuantityStepper';
@@ -137,14 +138,17 @@ function MenuHero() {
   const canOrder = useCanOrder();
   const settings = useSettings();
   return (
-    <div className="relative overflow-hidden px-4 pb-5 pt-6">
-      <img src={asset('/images/illustrations/coffee-stain.webp')} alt="" className="pointer-events-none absolute -right-10 -top-16 w-56 rotate-12 opacity-50" />
-      <p className="caps-title relative text-[11px] text-ink-faint">M e n u</p>
-      <h1 className="relative mt-1 font-display text-[28px] font-semibold leading-tight tracking-tight">
-        {table ? <>Welcome to <span className="italic text-green">{table.label}</span></> : <>Our <span className="italic text-green">menu</span></>}
+    // Bold two-tone headline on the cream sheet (veg is already in the header pill).
+    <div className="relative px-5 pb-4 pt-7">
+      <h1 className="font-display text-[38px] font-bold leading-[1.02] tracking-tight text-forest-900">
+        {table ? (
+          <>Welcome to <span className="text-terracotta">{table.label}</span></>
+        ) : (
+          <>Our <span className="text-terracotta">Menu</span></>
+        )}
       </h1>
-      <p className="relative mt-1 flex items-center gap-1.5 text-sm text-ink-soft">
-        <VegMark size={13} /> 100% vegetarian · Pay at the counter
+      <p className="mt-2 text-[15px] text-ink-soft">
+        {IS_STATIC ? 'Order on WhatsApp · Pay at the counter' : 'Order from your phone · Pay at the counter'}
       </p>
       {!canOrder && (
         <p className="relative mt-3 rounded-xl bg-amber-tint px-3 py-2 text-sm text-amber">

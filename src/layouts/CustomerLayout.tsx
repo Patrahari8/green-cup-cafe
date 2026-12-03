@@ -43,7 +43,7 @@ export function CustomerLayout() {
           )}
         </div>
       </header>
-      <main className="paper-texture flex-1 overflow-clip rounded-t-[26px] pb-28">
+      <main className="flex-1 overflow-clip rounded-t-[26px] bg-paper pb-28">
         <Outlet />
       </main>
       {showCartBar && <CartBar />}
