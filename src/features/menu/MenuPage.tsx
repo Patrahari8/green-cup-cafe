@@ -48,7 +48,7 @@ export function MenuPage() {
         const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
         if (visible) setActiveCategory(visible.target.id.replace('cat-', ''));
       },
-      { rootMargin: '-160px 0px -55% 0px' },
+      { rootMargin: '-175px 0px -55% 0px' },
     );
     sectionRefs.current.forEach((element) => observer.observe(element));
     return () => observer.disconnect();
@@ -85,7 +85,7 @@ export function MenuPage() {
       </div>
 
       {/* Category tiles stay pinned under the header and follow the section in view. */}
-      <div className="sticky top-[61px] z-20 border-b border-line/60 bg-paper/95 backdrop-blur-md">
+      <div className="sticky top-[76px] z-20 border-b border-line/60 bg-paper/95 backdrop-blur-md">
         <CategoryNav
           categories={categories}
           activeId={activeCategory ?? categories[0]?.id ?? null}
@@ -108,7 +108,7 @@ export function MenuPage() {
               if (element) sectionRefs.current.set(category.id, element);
               else sectionRefs.current.delete(category.id);
             }}
-            className="scroll-mt-[150px] px-4 pt-7"
+            className="scroll-mt-[165px] px-4 pt-7"
           >
             <CategoryHeader category={category} />
             <ul className="mt-4 divide-y divide-line/60">
