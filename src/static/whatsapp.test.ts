@@ -9,8 +9,8 @@ describe('WhatsApp order message', () => {
   it('lists items with menu prices, table, name, note and total', () => {
     const { text, totalPaise } = buildOrderMessage(
       {
-        tableLabel: 'Table 4',
-        customerName: 'Asha',
+        orderRef: 'GC-K7Q2',
+        customerName: ' Asha ',
         customerNote: 'Less sugar',
         lines: [
           { key: 'cappuccino', itemId: 'cappuccino', optionIds: [], quantity: 2 },
@@ -20,21 +20,21 @@ describe('WhatsApp order message', () => {
       lookup,
     );
     expect(totalPaise).toBe(12500);
-    expect(text).toContain('📍 Table 4');
-    expect(text).toContain('👤 Asha');
+    expect(text).toContain('🧾 Order GC-K7Q2');
+    expect(text).toContain('👤 Name: Asha');
+    expect(text).not.toContain('Table');
     expect(text).toContain('• 2 × Cappuccino — ₹100');
     expect(text).toContain('• 1 × Masala Chai — ₹25');
     expect(text).toContain('Total (as per menu): ₹125');
     expect(text).toContain('📝 Note: Less sugar');
   });
 
-  it('skips unknown items and blank optional fields', () => {
+  it('skips unknown items and a blank note', () => {
     const { text, totalPaise } = buildOrderMessage(
-      { tableLabel: null, customerName: ' ', customerNote: '', lines: [{ key: 'x', itemId: 'gone', optionIds: [], quantity: 1 }] },
+      { orderRef: 'GC-AAAA', customerName: 'Ravi', customerNote: '  ', lines: [{ key: 'x', itemId: 'gone', optionIds: [], quantity: 1 }] },
       lookup,
     );
     expect(totalPaise).toBe(0);
-    expect(text).not.toContain('👤');
     expect(text).not.toContain('Note:');
   });
 

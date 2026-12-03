@@ -4,7 +4,8 @@ import { unitPricePaise } from '@/utils/pricing';
 import { formatPaise } from '@/utils/money';
 
 export interface WhatsAppOrder {
-  tableLabel: string | null;
+  /** Short order number shown to the customer, e.g. "GC-K7Q2". */
+  orderRef: string;
   customerName: string;
   customerNote: string;
   lines: CartLine[];
@@ -23,9 +24,9 @@ export function buildOrderMessage(order: WhatsAppOrder, lookup: MenuLookup): { t
 
   const header = [
     'Hello Green Cup Cafe! I’d like to order:',
-    order.tableLabel ? `📍 ${order.tableLabel}` : '📍 Table: (not scanned)',
-    order.customerName.trim() ? `👤 ${order.customerName.trim()}` : null,
-  ].filter(Boolean);
+    `🧾 Order ${order.orderRef}`,
+    `👤 Name: ${order.customerName.trim()}`,
+  ];
 
   const text = [
     ...header,

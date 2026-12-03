@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router';
 import { ArrowLeft, Trash2 } from 'lucide-react';
 import { useMenu } from '@/app/contexts';
 import { useCartStore } from '@/store/cartStore';
+import { useCanOrder } from '@/hooks/useCanOrder';
 import { formatPaise } from '@/utils/money';
 import { QuantityStepper } from '@/components/QuantityStepper';
 import { EmptyState } from '@/components/EmptyState';
@@ -13,9 +14,10 @@ export function CartPage() {
   const navigate = useNavigate();
   const { lookup, loading } = useMenu();
   const { lines, table, setQuantity, remove } = useCartStore();
+  const canOrder = useCanOrder();
 
   if (loading) return <FullPageSpinner />;
-  if (!table)
+  if (!canOrder)
     return <EmptyState title="Scan your table QR to order" body="Ordering works from the QR code on your table." action={<Link to="/menu" className="btn-secondary">Browse the menu</Link>} />;
   if (lines.length === 0 || !lookup)
     return (
@@ -36,7 +38,7 @@ export function CartPage() {
         <ArrowLeft className="size-4" /> Add more
       </button>
       <h1 className="mt-1 font-display text-[28px] font-semibold">Your order</h1>
-      <p className="text-sm text-ink-soft">{table.label}</p>
+      {table && <p className="text-sm text-ink-soft">{table.label}</p>}
 
       <ul className="card mt-5 divide-y divide-line/60">
         {priced.map(({ line, item, lineTotal }) => (

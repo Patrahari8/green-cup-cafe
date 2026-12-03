@@ -2,8 +2,11 @@
 
 ## State
 
-- **Static site (GitHub Pages)** — menu, cart, “Send order on WhatsApp”, printable table QR
-  cards, design system. Tested under a `/green-cup-cafe/` sub-path locally. This ships first.
+- **Static site (GitHub Pages)** — live at https://patrahari8.github.io/green-cup-cafe/. Menu,
+  cart, “Send order on WhatsApp”, design system. The cafe has no numbered tables (two 4-seaters
+  + a long wall counter), so it uses **one QR** (`/#/qr`) and identifies orders by **required
+  name + order number** (`GC-XXXX`).
+- **Open for the owner:** confirm 9437218856 is the right WhatsApp number for orders.
 - **Firebase full app** — built and tested against the emulators; independent security review
   done and fixed (below) except one open limit. Not deployed; nothing written to the real
   `the-green-cup-cafe` project.

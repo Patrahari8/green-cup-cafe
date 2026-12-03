@@ -2,16 +2,17 @@ import { Link } from 'react-router';
 import { ShoppingBag, ChevronRight } from 'lucide-react';
 import { useMenu } from '@/app/contexts';
 import { cartCount, useCartStore } from '@/store/cartStore';
+import { useCanOrder } from '@/hooks/useCanOrder';
 import { formatPaise } from '@/utils/money';
 import { estimateCart } from './estimate';
 
 /** Sticky summary at the bottom of the menu. */
 export function CartBar() {
   const lines = useCartStore((state) => state.lines);
-  const table = useCartStore((state) => state.table);
+  const canOrder = useCanOrder();
   const { lookup } = useMenu();
   const count = cartCount(lines);
-  if (!table || count === 0 || !lookup) return null;
+  if (!canOrder || count === 0 || !lookup) return null;
   const { totalPaise } = estimateCart(lines, lookup);
 
   return (

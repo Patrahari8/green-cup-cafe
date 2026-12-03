@@ -19,7 +19,11 @@ export function newDocumentId(): string {
   return randomString(20, TOKEN_ALPHABET);
 }
 
-/** Human order reference, e.g. "T4-K7Q2". Display only — never used as an access secret. */
+/**
+ * Human order reference — "T4-K7Q2" with a table, "GC-K7Q2" without (single-QR cafe).
+ * Display only, never used as an access secret.
+ */
 export function newOrderRef(tableNumber: number): string {
-  return `T${tableNumber}-${randomString(4, REF_ALPHABET)}`;
+  const prefix = tableNumber > 0 ? `T${tableNumber}` : 'GC';
+  return `${prefix}-${randomString(4, REF_ALPHABET)}`;
 }

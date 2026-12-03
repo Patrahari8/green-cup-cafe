@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo } from 'react';
-import { createHashRouter, RouterProvider } from 'react-router';
+import { createHashRouter, Navigate, RouterProvider } from 'react-router';
 import { MenuContext, SettingsContext } from '@/app/contexts';
 import { buildStaticMenu, STATIC_SETTINGS } from '@/data/staticMenu';
 import { buildMenuLookup } from '@/utils/pricing';
@@ -12,11 +12,14 @@ import { EmptyState } from '@/components/EmptyState';
 import { RouteError } from '@/components/RouteError';
 import { FullPageSpinner } from '@/components/Spinner';
 import { Toaster } from '@/components/Toast';
-import { StaticTableEntry } from './StaticTableEntry';
+import { useCartStore } from '@/store/cartStore';
 import { WhatsAppCheckout } from './WhatsAppCheckout';
 
 const DesignSystemPage = lazy(() => import('@/features/design/DesignSystemPage').then((m) => ({ default: m.DesignSystemPage })));
-const QrCardsPage = lazy(() => import('./QrCardsPage').then((m) => ({ default: m.QrCardsPage })));
+const QrPosterPage = lazy(() => import('./QrPosterPage').then((m) => ({ default: m.QrPosterPage })));
+
+// Single-QR cafe: forget any table remembered from an older version of the site.
+useCartStore.setState({ table: null });
 
 // Hash routing: GitHub Pages has no server rewrites, so /#/menu always loads.
 const router = createHashRouter(
@@ -25,7 +28,8 @@ const router = createHashRouter(
       element: <CustomerLayout />,
       children: [
         { path: '/', element: <LandingPage /> },
-        { path: '/t/:tableNumber', element: <StaticTableEntry /> },
+        // Old per-table links (never printed) just open the menu.
+        { path: '/t/:tableNumber', element: <Navigate to="/menu" replace /> },
         { path: '/menu', element: <MenuPage /> },
         { path: '/menu/:categoryId', element: <MenuPage /> },
         { path: '/item/:itemId', element: <ItemPage /> },
@@ -34,7 +38,8 @@ const router = createHashRouter(
       ],
     },
     { path: '/design-system', element: <Suspense fallback={<FullPageSpinner />}><DesignSystemPage /></Suspense> },
-    { path: '/qr-cards', element: <Suspense fallback={<FullPageSpinner />}><QrCardsPage /></Suspense> },
+    { path: '/qr', element: <Suspense fallback={<FullPageSpinner />}><QrPosterPage /></Suspense> },
+    { path: '/qr-cards', element: <Navigate to="/qr" replace /> },
     { path: '*', element: <EmptyState title="Page not found" action={<a className="btn-secondary" href="#/">Go home</a>} /> },
   ].map((route) => ({ ...route, errorElement: <RouteError /> })),
 );

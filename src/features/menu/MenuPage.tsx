@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { Search, X, Plus } from 'lucide-react';
 import { useMenu, useSettings } from '@/app/contexts';
 import { useCartStore } from '@/store/cartStore';
+import { useCanOrder } from '@/hooks/useCanOrder';
 import { formatPaise } from '@/utils/money';
 import { VegMark } from '@/components/VegMark';
 import { QuantityStepper } from '@/components/QuantityStepper';
@@ -133,23 +134,24 @@ export function MenuPage() {
 
 function MenuHero() {
   const table = useCartStore((state) => state.table);
+  const canOrder = useCanOrder();
   const settings = useSettings();
   return (
     <div className="relative overflow-hidden px-4 pb-5 pt-6">
       <img src={asset('/images/illustrations/coffee-stain.webp')} alt="" className="pointer-events-none absolute -right-10 -top-16 w-56 rotate-12 opacity-50" />
       <p className="caps-title relative text-[11px] text-ink-faint">M e n u</p>
       <h1 className="relative mt-1 font-display text-[28px] font-semibold leading-tight tracking-tight">
-        {table ? <>Welcome to <span className="italic text-green">{table.label}</span></> : 'Our menu'}
+        {table ? <>Welcome to <span className="italic text-green">{table.label}</span></> : <>Our <span className="italic text-green">menu</span></>}
       </h1>
       <p className="relative mt-1 flex items-center gap-1.5 text-sm text-ink-soft">
         <VegMark size={13} /> 100% vegetarian · Pay at the counter
       </p>
-      {!table && (
+      {!canOrder && (
         <p className="relative mt-3 rounded-xl bg-amber-tint px-3 py-2 text-sm text-amber">
           Browsing only — scan the QR code on your table to order.
         </p>
       )}
-      {table && !settings.acceptingOrders && (
+      {canOrder && !settings.acceptingOrders && (
         <p className="relative mt-3 rounded-xl bg-amber-tint px-3 py-2 text-sm text-amber">
           We’re not taking orders right now. Please check with the counter.
         </p>
@@ -173,14 +175,13 @@ function CategoryHeader({ category }: { category: Category }) {
 
 function MenuItemRow({ item }: { item: MenuItem }) {
   const navigate = useNavigate();
-  const table = useCartStore((state) => state.table);
   const settings = useSettings();
   const lines = useCartStore((state) => state.lines);
   const add = useCartStore((state) => state.add);
   const setQuantity = useCartStore((state) => state.setQuantity);
   const hasOptions = item.customisationGroupIds.length > 0;
   const plainLine = lines.find((line) => line.itemId === item.id && line.optionIds.length === 0);
-  const canOrder = Boolean(table) && settings.acceptingOrders && item.available;
+  const canOrder = useCanOrder() && settings.acceptingOrders && item.available;
 
   return (
     <li className={`flex items-center gap-3 py-3.5 ${item.available ? '' : 'opacity-55'}`}>

@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router';
 import { ArrowLeft, Check } from 'lucide-react';
 import { useMenu, useSettings } from '@/app/contexts';
 import { useCartStore } from '@/store/cartStore';
+import { useCanOrder } from '@/hooks/useCanOrder';
 import { formatPaise } from '@/utils/money';
 import { unitPricePaise, validateSelection } from '@/utils/pricing';
 import { VegMark } from '@/components/VegMark';
@@ -17,7 +18,7 @@ export function ItemPage() {
   const navigate = useNavigate();
   const { lookup, loading, menu } = useMenu();
   const settings = useSettings();
-  const table = useCartStore((state) => state.table);
+  const orderingOpen = useCanOrder();
   const add = useCartStore((state) => state.add);
   const showToast = useToast((state) => state.show);
   const [selected, setSelected] = useState<string[]>([]);
@@ -36,7 +37,7 @@ export function ItemPage() {
 
   const selectionError = validateSelection(item, selected, lookup);
   const unit = unitPricePaise(item, selected, lookup);
-  const canOrder = Boolean(table) && settings.acceptingOrders && item.available;
+  const canOrder = orderingOpen && settings.acceptingOrders && item.available;
 
   const toggle = (groupId: string, optionId: string, max: number) => {
     setSelected((current) => {

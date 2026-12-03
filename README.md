@@ -19,13 +19,13 @@ No servers, no Cloud Functions — built to run on the Firebase **Spark (no-cost
 | Hosting | GitHub Pages (free) | Firebase Hosting or GitHub Pages |
 | Backend | none | Firebase Auth + Firestore |
 | Ordering | cart → **“Send order on WhatsApp”** to 9437218856 | live orders, reception, kitchen, payments, reports |
-| Table QR | `…/#/t/<table number>` (print at `/#/qr-cards`) | opaque per-table tokens from Admin |
+| QR | **one QR for the whole cafe** → `…/#/menu` (print at `/#/qr`); order identified by **name (required) + order number** like `GC-K7Q2` | opaque per-table tokens from Admin |
 
 The static build never bundles Firebase. It deploys automatically on every push to `main`
 (`.github/workflows/pages.yml`: lint → unit tests → build → Pages). One-time setup: repo
 Settings → Pages → Source: **GitHub Actions**.
 
-Local preview of the static site: `npm run dev:static` → <http://localhost:5173/#/t/4>.
+Local preview of the static site: `npm run dev:static` → <http://localhost:5173/#/menu>.
 - Progress, decisions, limitations: [`PROJECT_STATUS.md`](PROJECT_STATUS.md).
 
 ---
