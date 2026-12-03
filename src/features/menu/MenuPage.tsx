@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Search, X, Plus } from 'lucide-react';
+import { Coffee, CupSoda, Plus, Sandwich, Search, Sunrise, UtensilsCrossed, X, type LucideIcon } from 'lucide-react';
 import { useMenu, useSettings } from '@/app/contexts';
 import { useCartStore } from '@/store/cartStore';
 import { useCanOrder } from '@/hooks/useCanOrder';
@@ -48,7 +48,7 @@ export function MenuPage() {
         const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
         if (visible) setActiveCategory(visible.target.id.replace('cat-', ''));
       },
-      { rootMargin: '-120px 0px -60% 0px' },
+      { rootMargin: '-160px 0px -55% 0px' },
     );
     sectionRefs.current.forEach((element) => observer.observe(element));
     return () => observer.disconnect();
@@ -65,41 +65,32 @@ export function MenuPage() {
   return (
     <div>
       <MenuHero />
-      <div className="sticky top-[61px] z-20 border-b border-line/60 bg-paper/92 backdrop-blur-md">
-        <div className="px-4 pt-3">
-          <label className="relative block">
-            <span className="sr-only">Search the menu</span>
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-faint" />
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search coffee, shakes, pasta…"
-              className="field rounded-full py-2.5 pl-10 pr-10"
-            />
-            {search && (
-              <button type="button" onClick={() => setSearch('')} className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-ink-faint hover:bg-ink/5" aria-label="Clear search">
-                <X className="size-4" />
-              </button>
-            )}
-          </label>
-        </div>
-        <nav aria-label="Menu categories" className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-3">
-          {categories.map((category) => (
-            <button
-              key={category.id}
-              type="button"
-              onClick={() => sectionRefs.current.get(category.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-              className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition ${
-                activeCategory === category.id
-                  ? 'border-green bg-green text-white'
-                  : 'border-line bg-card text-ink-soft hover:border-green/40'
-              }`}
-            >
-              {category.name}
+      <div className="px-4 pb-1">
+        <label className="relative block">
+          <span className="sr-only">Search the menu</span>
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-faint" />
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search coffee, shakes, pasta…"
+            className="field rounded-full py-2.5 pl-10 pr-10"
+          />
+          {search && (
+            <button type="button" onClick={() => setSearch('')} className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-ink-faint hover:bg-ink/5" aria-label="Clear search">
+              <X className="size-4" />
             </button>
-          ))}
-        </nav>
+          )}
+        </label>
+      </div>
+
+      {/* Category tiles stay pinned under the header and follow the section in view. */}
+      <div className="sticky top-[61px] z-20 border-b border-line/60 bg-paper/95 backdrop-blur-md">
+        <CategoryNav
+          categories={categories}
+          activeId={activeCategory ?? categories[0]?.id ?? null}
+          onSelect={(id) => sectionRefs.current.get(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+        />
       </div>
 
       {resultCount === 0 && (
@@ -117,7 +108,7 @@ export function MenuPage() {
               if (element) sectionRefs.current.set(category.id, element);
               else sectionRefs.current.delete(category.id);
             }}
-            className="scroll-mt-[150px] px-4 pt-8"
+            className="scroll-mt-[150px] px-4 pt-7"
           >
             <CategoryHeader category={category} />
             <ul className="mt-4 divide-y divide-line/60">
@@ -133,21 +124,75 @@ export function MenuPage() {
   );
 }
 
+/** Short tile labels + icons for the four printed-menu sections. */
+const CATEGORY_TILES: Record<string, { label: string; Icon: LucideIcon }> = {
+  'hot-beverages': { label: 'Hot', Icon: Coffee },
+  'cold-beverages': { label: 'Cold', Icon: CupSoda },
+  'all-day-snacks': { label: 'Snacks', Icon: Sandwich },
+  // Sunrise, not an egg: this is a 100% vegetarian menu.
+  breakfast: { label: 'Breakfast', Icon: Sunrise },
+};
+
+function CategoryNav({ categories, activeId, onSelect }: { categories: Category[]; activeId: string | null; onSelect: (id: string) => void }) {
+  // Up to four sections fit as tiles; more (added later by an admin) fall back to scrolling pills.
+  if (categories.length <= 4) {
+    return (
+      <nav aria-label="Menu categories" className="grid gap-2 px-4 py-3" style={{ gridTemplateColumns: `repeat(${categories.length}, minmax(0, 1fr))` }}>
+        {categories.map((category) => {
+          const tile = CATEGORY_TILES[category.id] ?? { label: category.name.split(' ')[0] ?? category.name, Icon: UtensilsCrossed };
+          const active = activeId === category.id;
+          return (
+            <button
+              key={category.id}
+              type="button"
+              aria-current={active ? 'true' : undefined}
+              aria-label={category.name}
+              onClick={() => onSelect(category.id)}
+              className={`flex h-[62px] flex-col items-center justify-center gap-1.5 rounded-2xl border text-xs font-semibold transition ${
+                active ? 'border-forest-800 bg-forest-800 text-cream shadow-sm' : 'border-line bg-card text-ink hover:border-green/40'
+              }`}
+            >
+              <tile.Icon className="size-5" strokeWidth={1.8} />
+              {tile.label}
+            </button>
+          );
+        })}
+      </nav>
+    );
+  }
+  return (
+    <nav aria-label="Menu categories" className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-3">
+      {categories.map((category) => (
+        <button
+          key={category.id}
+          type="button"
+          onClick={() => onSelect(category.id)}
+          className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition ${
+            activeId === category.id ? 'border-green bg-green text-white' : 'border-line bg-card text-ink-soft hover:border-green/40'
+          }`}
+        >
+          {category.name}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
 function MenuHero() {
   const table = useCartStore((state) => state.table);
   const canOrder = useCanOrder();
   const settings = useSettings();
   return (
     // Bold two-tone headline on the cream sheet (veg is already in the header pill).
-    <div className="relative px-5 pb-4 pt-7">
-      <h1 className="font-display text-[38px] font-bold leading-[1.02] tracking-tight text-forest-900">
+    <div className="relative px-5 pb-3 pt-5">
+      <h1 className="font-display text-[34px] font-bold leading-none tracking-tight text-forest-900">
         {table ? (
           <>Welcome to <span className="text-terracotta">{table.label}</span></>
         ) : (
           <>Our <span className="text-terracotta">Menu</span></>
         )}
       </h1>
-      <p className="mt-2 text-[15px] text-ink-soft">
+      <p className="mt-1.5 text-[15px] text-ink-soft">
         {IS_STATIC ? 'Order on WhatsApp · Pay at the counter' : 'Order from your phone · Pay at the counter'}
       </p>
       {!canOrder && (

@@ -43,7 +43,8 @@ export function CustomerLayout() {
           )}
         </div>
       </header>
-      <main className="flex-1 overflow-clip rounded-t-[26px] bg-paper pb-28">
+      {/* Extra forest below the header (scrolls away) so green and the cream intro read as equal bands. */}
+      <main className={`${pathname === '/' ? '' : 'mt-8 '}flex-1 overflow-clip rounded-t-[26px] bg-paper pb-28`}>
         <Outlet />
       </main>
       {showCartBar && <CartBar />}
