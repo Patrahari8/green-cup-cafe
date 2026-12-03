@@ -9,8 +9,9 @@ the real token/component the app uses.
    forest green of the Instagram identity.
 2. **Menu paper for reading, forest for action.** Long lists sit on the cream "paper" of the
    printed menu; green is reserved for actions, highlights and brand bands.
-3. **Borrow from the printed menu.** Letter-spaced section titles (`H O T  B E V E R A G E S`),
-   dotted price leaders, sepia line illustrations and the VEG mark all come from the PDF.
+3. **Borrow from the printed menu.** Dotted price leaders, sepia line illustrations, letter-spaced
+   labels (`O U R  M E N U`) and the VEG mark all come from the PDF. Menu sections use a centred
+   italic terracotta title between fine fading rules, with the section's line drawing above.
 4. **Calm and legible.** Large touch targets (≥ 44 px), body text ≥ 4.5:1 contrast, minimal motion
    (respects `prefers-reduced-motion`).
 

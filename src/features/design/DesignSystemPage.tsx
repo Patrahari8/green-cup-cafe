@@ -124,7 +124,17 @@ export function DesignSystemPage() {
           <div className="divide-y divide-line rounded-3xl border border-line bg-card">
             <TypeRow spec="Fraunces 600 · 40/44" sample={<span className="font-display text-[40px] font-semibold leading-[1.1]">Good food, coffee</span>} />
             <TypeRow spec="Fraunces Italic · 28" sample={<span className="font-display text-[28px] italic text-forest-700">&amp; sweet treats</span>} />
-            <TypeRow spec="Marcellus caps · 19 · +0.32em" sample={<span className="caps-title text-[19px]">Hot Beverages</span>} />
+            <TypeRow
+              spec="Section title · Fraunces Italic 600 · 24 · terracotta, between fine rules"
+              sample={
+                <span className="flex w-72 items-center gap-3">
+                  <span className="h-px flex-1 bg-gradient-to-r from-transparent to-ink/30" />
+                  <span className="font-display text-[24px] font-semibold italic text-terracotta">Hot Beverages</span>
+                  <span className="h-px flex-1 bg-gradient-to-l from-transparent to-ink/30" />
+                </span>
+              }
+            />
+            <TypeRow spec="Marcellus caps · 13–19 · +0.32em (labels: “Our Menu”)" sample={<span className="caps-title text-[19px]">Our Menu</span>} />
             <TypeRow spec="Fraunces 500 · 16.5 (menu item)" sample={<span className="font-display text-[16.5px] font-medium">Salted Caramel Coffee</span>} />
             <TypeRow spec="DM Sans 400 · 15 (body)" sample={<span className="text-[15px] text-ink-soft">The counter confirms your final bill when they accept the order.</span>} />
             <TypeRow spec="DM Sans 600 · 12 (chips/labels)" sample={<span className="text-xs font-semibold uppercase tracking-wide text-ink-faint">Order reference</span>} />

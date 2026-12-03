@@ -160,15 +160,19 @@ function MenuHero() {
   );
 }
 
+/** Centred italic title between fine rules, with the menu's line art above it. */
 function CategoryHeader({ category }: { category: Category }) {
   return (
-    <div className="flex items-end justify-between gap-3">
-      <div className="flex-1">
-        <h2 className="caps-title text-[19px] leading-tight text-ink">{category.name}</h2>
-        {category.description && <p className="mt-1 text-sm text-ink-soft">{category.description}</p>}
-        <div className="mt-3 h-px bg-ink/25" />
+    <div className="text-center">
+      {category.imagePath && (
+        <img src={asset(category.imagePath)} alt="" className="mx-auto mb-1 h-14 w-auto opacity-80" loading="lazy" />
+      )}
+      <div className="flex items-center gap-4">
+        <span className="h-px flex-1 bg-gradient-to-r from-transparent to-ink/30" aria-hidden />
+        <h2 className="font-display text-[24px] font-semibold italic leading-tight text-terracotta">{category.name}</h2>
+        <span className="h-px flex-1 bg-gradient-to-l from-transparent to-ink/30" aria-hidden />
       </div>
-      {category.imagePath && <img src={asset(category.imagePath)} alt="" className="-mb-1 h-16 w-auto opacity-90" loading="lazy" />}
+      {category.description && <p className="mt-1 text-sm text-ink-soft">{category.description}</p>}
     </div>
   );
 }
