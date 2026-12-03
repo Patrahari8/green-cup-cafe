@@ -1,0 +1,457 @@
+rules_version = '2';
+
+// The Green Cup Cafe — Firestore Security Rules.
+//
+// There is no backend: the browser is an untrusted client, and these rules are
+// the security boundary. Rules can check shapes, ownership, roles and status
+// transitions; they CANNOT price an arbitrary list of items. Reception
+// re-prices every order against the live menu before accepting it
+// (see src/utils/pricing.ts and README "Security model").
+//
+// Keep transitions in sync with src/utils/orderStatus.ts. tests/rules covers both.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAnonymous() {
+      return signedIn() && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+
+    function staffDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isStaff() {
+      return signedIn() && !isAnonymous()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && staffDoc().data.active == true;
+    }
+
+    function hasRole(roles) {
+      return isStaff() && staffDoc().data.role in roles;
+    }
+
+    function isAdmin() { return hasRole(['ADMIN']); }
+    function isFrontDesk() { return hasRole(['ADMIN', 'RECEPTION']); }
+    function isKitchenCapable() { return hasRole(['ADMIN', 'RECEPTION', 'KITCHEN']); }
+
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    function changedOnly(keys) {
+      return incoming().diff(existing()).affectedKeys().hasOnly(keys);
+    }
+
+    function isShortString(value, max) {
+      return value is string && value.size() <= max;
+    }
+
+    function isMoney(value) {
+      return value is int && value >= 0 && value <= 100000000;
+    }
+
+
+    function validOptionIds(o) {
+      return o is list && o.size() <= 4
+        && (o.size() < 1 || (o[0] is string && o[0].size() <= 80)) && (o.size() < 2 || (o[1] is string && o[1].size() <= 80)) && (o.size() < 3 || (o[2] is string && o[2].size() <= 80)) && (o.size() < 4 || (o[3] is string && o[3].size() <= 80));
+    }
+
+    // One customer order line: ids and a quantity only — never prices.
+    // A missing field makes evaluation error out, which denies the write.
+    function validLine(line) {
+      return line.keys().hasOnly(['itemId', 'quantity', 'optionIds'])
+        && line.itemId is string && line.itemId.size() <= 80
+        && line.quantity is int && line.quantity >= 1 && line.quantity <= 20
+        && validOptionIds(line.optionIds);
+    }
+
+    // Unrolled because rules have no loops; caps keep us under the 1,000-expression limit.
+    function validItems(items) {
+      return items is list && items.size() >= 1 && items.size() <= 20
+          && (items.size() < 1 || validLine(items[0]))
+          && (items.size() < 2 || validLine(items[1]))
+          && (items.size() < 3 || validLine(items[2]))
+          && (items.size() < 4 || validLine(items[3]))
+          && (items.size() < 5 || validLine(items[4]))
+          && (items.size() < 6 || validLine(items[5]))
+          && (items.size() < 7 || validLine(items[6]))
+          && (items.size() < 8 || validLine(items[7]))
+          && (items.size() < 9 || validLine(items[8]))
+          && (items.size() < 10 || validLine(items[9]))
+          && (items.size() < 11 || validLine(items[10]))
+          && (items.size() < 12 || validLine(items[11]))
+          && (items.size() < 13 || validLine(items[12]))
+          && (items.size() < 14 || validLine(items[13]))
+          && (items.size() < 15 || validLine(items[14]))
+          && (items.size() < 16 || validLine(items[15]))
+          && (items.size() < 17 || validLine(items[16]))
+          && (items.size() < 18 || validLine(items[17]))
+          && (items.size() < 19 || validLine(items[18]))
+          && (items.size() < 20 || validLine(items[19]));
+    }
+
+    function tablePath(tableId) {
+      return /databases/$(database)/documents/tables/$(tableId);
+    }
+
+    function sessionPath(sessionId) {
+      return /databases/$(database)/documents/tableSessions/$(sessionId);
+    }
+
+    // A table token is valid when its public lookup doc exists and is active,
+    // and the table id/number the client sent match it.
+    function validTable(data) {
+      let tokenPath = /databases/$(database)/documents/tableTokens/$(data.tableToken);
+      return data.tableToken is string && data.tableToken.size() >= 16 && data.tableToken.size() <= 64
+        && exists(tokenPath)
+        && get(tokenPath).data.active == true
+        && get(tokenPath).data.tableId == data.tableId
+        && get(tokenPath).data.tableNumber == data.tableNumber;
+    }
+
+    function acceptingOrders() {
+      let settingsPath = /databases/$(database)/documents/cafeSettings/main;
+      return !exists(settingsPath) || get(settingsPath).data.get('acceptingOrders', true) == true;
+    }
+
+    // ---------- staff accounts ----------
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      // Admins manage OTHER staff only — nobody can create or change their own role doc.
+      // The very first admin is bootstrapped outside the app (README "First admin").
+      allow create, update: if isAdmin() && request.auth.uid != uid
+        && incoming().keys().hasOnly(['displayName', 'email', 'role', 'active', 'createdAt', 'updatedAt'])
+        && isShortString(incoming().displayName, 60)
+        && isShortString(incoming().email, 120)
+        && incoming().role in ['ADMIN', 'RECEPTION', 'KITCHEN']
+        && incoming().active is bool
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // ---------- tables & QR tokens ----------
+
+    match /tables/{tableId} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+      // Reception opens/closes the table's single live session (see tableSessions).
+      allow update: if isFrontDesk()
+        && changedOnly(['currentSessionId'])
+        && (
+          (existing().get('currentSessionId', null) == null
+            && incoming().currentSessionId is string
+            && !exists(sessionPath(incoming().currentSessionId))
+            && getAfter(sessionPath(incoming().currentSessionId)).data.status == 'OPEN')
+          || (incoming().currentSessionId == null
+            && getAfter(sessionPath(existing().currentSessionId)).data.status == 'CLOSED')
+        );
+    }
+
+    // Public lookup by token only (no listing), so a QR scan reveals nothing else.
+    match /tableTokens/{token} {
+      allow get: if true;
+      allow list: if isStaff();
+      allow write: if isAdmin()
+        && (request.resource == null
+          || (incoming().keys().hasOnly(['tableId', 'tableNumber', 'label', 'active'])
+            && incoming().tableNumber is int
+            && incoming().active is bool));
+    }
+
+    // ---------- menu ----------
+
+    match /categories/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+    match /menuItems/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin()
+        && (request.resource == null || (isMoney(incoming().pricePaise) && incoming().available is bool));
+    }
+    match /customisationGroups/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+    match /customisationOptions/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin()
+        && (request.resource == null || isMoney(incoming().additionalPricePaise));
+    }
+    // Compiled single-document menu customers read (1 read per visit).
+    match /publicMenu/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /cafeSettings/{id} {
+      allow read: if true;
+      allow write: if isAdmin() && id == 'main'
+        && incoming().keys().hasOnly(['cafeName', 'address', 'phone', 'instagram', 'taxEnabled',
+             'taxRateBasisPoints', 'currency', 'acceptingOrders', 'updatedAt'])
+        && incoming().taxEnabled is bool
+        && incoming().taxRateBasisPoints is int
+        && incoming().taxRateBasisPoints >= 0 && incoming().taxRateBasisPoints <= 2800
+        && incoming().currency == 'INR'
+        && incoming().acceptingOrders is bool;
+    }
+
+    // ---------- orders ----------
+
+    match /orders/{orderId} {
+
+      function customerCreate() {
+        let data = incoming();
+        return signedIn()
+          && data.keys().hasOnly(['orderRef', 'tableId', 'tableToken', 'tableNumber', 'tableSessionId',
+               'customerUid', 'customerName', 'customerNote', 'items', 'status', 'paymentStatus', 'open',
+               'verifiedItems', 'verifiedSubtotalPaise', 'verifiedTaxPaise', 'verifiedTotalPaise',
+               'paidPaise', 'currency', 'rejectReason', 'createdAt', 'updatedAt'])
+          && data.keys().hasAll(['orderRef', 'tableId', 'tableToken', 'tableNumber', 'customerUid',
+               'items', 'status', 'paymentStatus', 'open', 'paidPaise', 'createdAt'])
+          && data.customerUid == request.auth.uid
+          // Customers can only ever create a fresh, unverified, unpaid order.
+          && data.status == 'PLACED'
+          && data.paymentStatus == 'UNPAID'
+          && data.open == true
+          && data.paidPaise == 0
+          && data.get('tableSessionId', null) == null
+          && data.get('verifiedItems', null) == null
+          && data.get('verifiedSubtotalPaise', null) == null
+          && data.get('verifiedTaxPaise', null) == null
+          && data.get('verifiedTotalPaise', null) == null
+          && data.get('rejectReason', null) == null
+          && data.get('currency', 'INR') == 'INR'
+          && data.createdAt == request.time
+          && data.get('updatedAt', request.time) == request.time
+          && data.orderRef is string
+          && data.tableNumber is int
+          && data.orderRef.matches('^T' + string(data.tableNumber) + '-[A-Z2-9]{4}$')
+          && isShortString(data.get('customerName', ''), 40)
+          && isShortString(data.get('customerNote', ''), 300)
+          && validItems(data.items)
+          && validTable(data)
+          && acceptingOrders();
+      }
+
+      // Customer may cancel their own order only before the counter accepts it.
+      function customerCancel() {
+        return signedIn() && existing().customerUid == request.auth.uid
+          && existing().status == 'PLACED'
+          && incoming().status == 'CANCELLED'
+          && incoming().open == false
+          && incoming().updatedAt == request.time
+          && changedOnly(['status', 'open', 'updatedAt']);
+      }
+
+      function transition(from, to) {
+        return existing().status == from && incoming().status == to;
+      }
+
+      function kitchenUpdate() {
+        return isKitchenCapable() && incoming().updatedAt == request.time
+          && (
+            (transition('ACCEPTED', 'PREPARING') && incoming().preparingAt == request.time
+              && changedOnly(['status', 'preparingAt', 'updatedAt']))
+            || (transition('PREPARING', 'READY') && incoming().readyAt == request.time
+              && changedOnly(['status', 'readyAt', 'updatedAt']))
+          );
+      }
+
+      function acceptOrder() {
+        let data = incoming();
+        return transition('PLACED', 'ACCEPTED')
+          && changedOnly(['status', 'verifiedItems', 'verifiedSubtotalPaise', 'verifiedTaxPaise',
+               'verifiedTotalPaise', 'acceptedAt', 'acceptedBy', 'tableSessionId', 'updatedAt'])
+          && data.acceptedBy == request.auth.uid
+          && data.acceptedAt == request.time
+          && data.verifiedItems is list && data.verifiedItems.size() >= 1 && data.verifiedItems.size() <= 20
+          && isMoney(data.verifiedSubtotalPaise)
+          && isMoney(data.verifiedTaxPaise)
+          && data.verifiedTotalPaise == data.verifiedSubtotalPaise + data.verifiedTaxPaise
+          && data.tableSessionId is string
+          && getAfter(tablePath(existing().tableId)).data.get('currentSessionId', null) == data.tableSessionId;
+      }
+
+      function rejectOrCancel() {
+        return (transition('PLACED', 'REJECTED')
+            || (existing().status in ['PLACED', 'ACCEPTED', 'PREPARING', 'READY'] && incoming().status == 'CANCELLED')
+            || (transition('SERVED', 'CANCELLED') && existing().paidPaise == 0))
+          && changedOnly(['status', 'rejectReason', 'open', 'updatedAt'])
+          // A cancelled order that already took money stays open until refunded.
+          && incoming().open == (existing().paidPaise > 0)
+          && isShortString(incoming().get('rejectReason', ''), 200);
+      }
+
+      function serveOrder() {
+        return transition('READY', 'SERVED')
+          && changedOnly(['status', 'servedAt', 'open', 'updatedAt'])
+          && incoming().servedAt == request.time
+          // Stays open (visible at the counter) until fully paid.
+          && incoming().open == (existing().paidPaise < existing().verifiedTotalPaise);
+      }
+
+      // Payment bookkeeping on the order. The matching payments/{id} doc is
+      // checked from the other side with getAfter() so the two stay in step.
+      function paymentUpdate() {
+        let data = incoming();
+        let paymentPath = /databases/$(database)/documents/payments/$(data.lastPaymentId);
+        let payment = getAfter(paymentPath).data;
+        return data.status == existing().status
+          && existing().verifiedTotalPaise is int
+          && changedOnly(['paidPaise', 'paymentStatus', 'open', 'lastPaymentId', 'updatedAt'])
+          && isMoney(data.paidPaise)
+          // Exactly one new payment record, created in this same batch, for this order.
+          && data.lastPaymentId is string
+          && data.lastPaymentId != existing().get('lastPaymentId', '')
+          && !exists(paymentPath)
+          && payment.orderId == orderId
+          && (
+            (payment.status == 'RECEIVED' && data.paidPaise == existing().paidPaise + payment.amountPaise)
+            || (payment.status == 'REFUNDED' && data.paidPaise == 0 && payment.amountPaise == existing().paidPaise)
+          )
+          && (
+            (data.paymentStatus == 'UNPAID' && data.paidPaise == 0)
+            || (data.paymentStatus == 'PARTIALLY_PAID' && data.paidPaise > 0 && data.paidPaise < existing().verifiedTotalPaise)
+            || (data.paymentStatus == 'PAID' && data.paidPaise >= existing().verifiedTotalPaise)
+            || (data.paymentStatus == 'REFUNDED' && data.paidPaise == 0)
+          )
+          && data.open == !(data.paymentStatus in ['PAID', 'REFUNDED']
+               && existing().status in ['SERVED', 'REJECTED', 'CANCELLED']);
+      }
+
+      function frontDeskUpdate() {
+        return isFrontDesk() && incoming().updatedAt == request.time
+          && (acceptOrder() || rejectOrCancel() || serveOrder() || paymentUpdate());
+      }
+
+      allow create: if customerCreate();
+      allow get: if isStaff() || (signedIn() && existing().customerUid == request.auth.uid);
+      // List queries must be scoped to the caller's uid unless they are staff.
+      allow list: if isStaff() || (signedIn() && existing().customerUid == request.auth.uid);
+      allow update: if customerCancel() || kitchenUpdate() || frontDeskUpdate();
+      allow delete: if false;
+    }
+
+    match /orderStatusHistory/{id} {
+      allow read: if isStaff();
+      allow create: if isKitchenCapable()
+        && incoming().keys().hasOnly(['orderId', 'fromStatus', 'toStatus', 'changedBy', 'changedAt', 'note'])
+        && incoming().orderId is string
+        && get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.status == incoming().fromStatus
+        && getAfter(/databases/$(database)/documents/orders/$(incoming().orderId)).data.status == incoming().toStatus
+        && incoming().changedBy == request.auth.uid
+        && incoming().changedAt == request.time
+        && isShortString(incoming().note, 200);
+      allow update, delete: if false;
+    }
+
+    // ---------- table sessions ----------
+
+    match /tableSessions/{sessionId} {
+      allow read: if isStaff();
+      allow create: if isFrontDesk()
+        && incoming().keys().hasOnly(['tableId', 'tableNumber', 'status', 'openedAt', 'openedBy', 'closedAt', 'closedBy'])
+        && incoming().tableId is string
+        && incoming().tableNumber == get(tablePath(incoming().tableId)).data.tableNumber
+        && incoming().status == 'OPEN'
+        && incoming().openedBy == request.auth.uid
+        && incoming().openedAt == request.time
+        && incoming().get('closedAt', null) == null
+        && incoming().get('closedBy', null) == null
+        // Only when the table has no live session, and it becomes this one.
+        && get(tablePath(incoming().tableId)).data.get('currentSessionId', null) == null
+        && getAfter(tablePath(incoming().tableId)).data.currentSessionId == sessionId;
+      allow update: if isFrontDesk()
+        && changedOnly(['status', 'closedAt', 'closedBy'])
+        && existing().status != 'CLOSED'
+        && (
+          (incoming().status == 'BILL_REQUESTED' && existing().status == 'OPEN')
+          || (incoming().status == 'OPEN' && existing().status == 'BILL_REQUESTED')
+          || (incoming().status == 'CLOSED' && incoming().closedBy == request.auth.uid
+              && incoming().closedAt == request.time
+              && getAfter(tablePath(existing().tableId)).data.get('currentSessionId', null) == null)
+        );
+      allow delete: if false;
+    }
+
+    // ---------- payments (front desk only; kitchen has no access) ----------
+
+    match /payments/{paymentId} {
+      function orderBefore() {
+        return get(/databases/$(database)/documents/orders/$(incoming().orderId)).data;
+      }
+      function orderAfter() {
+        return getAfter(/databases/$(database)/documents/orders/$(incoming().orderId)).data;
+      }
+
+      allow read: if isFrontDesk();
+      allow create: if isFrontDesk()
+        && incoming().keys().hasOnly(['orderId', 'tableId', 'amountPaise', 'method', 'status',
+             'receivedBy', 'referenceNote', 'createdAt'])
+        && incoming().orderId is string
+        && incoming().amountPaise is int && incoming().amountPaise > 0 && incoming().amountPaise <= 10000000
+        && incoming().method in ['CASH', 'UPI', 'CARD']
+        && incoming().receivedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && isShortString(incoming().referenceNote, 100)
+        && incoming().tableId == orderBefore().tableId
+        && orderAfter().get('lastPaymentId', '') == paymentId
+        // The order's paidPaise must move by exactly this amount in the same batch.
+        && (
+          (incoming().status == 'RECEIVED' && orderAfter().paidPaise == orderBefore().paidPaise + incoming().amountPaise)
+          || (incoming().status == 'REFUNDED' && orderAfter().paidPaise == 0
+              && incoming().amountPaise == orderBefore().paidPaise)
+        );
+      allow update, delete: if false;
+    }
+
+    // ---------- customer requests ----------
+
+    function customerRequestCreate(extraKeys) {
+      let data = incoming();
+      return signedIn()
+        && data.keys().hasOnly(['tableId', 'tableToken', 'tableNumber', 'customerUid', 'status',
+             'createdAt'].concat(extraKeys))
+        && data.customerUid == request.auth.uid
+        && data.status == 'OPEN'
+        && data.createdAt == request.time
+        && validTable(data);
+    }
+
+    function resolveRequest() {
+      return isFrontDesk()
+        && existing().status == 'OPEN'
+        && incoming().status == 'RESOLVED'
+        && incoming().resolvedBy == request.auth.uid
+        && incoming().resolvedAt == request.time
+        && changedOnly(['status', 'resolvedBy', 'resolvedAt']);
+    }
+
+    match /billRequests/{id} {
+      allow create: if customerRequestCreate([]);
+      allow read: if isFrontDesk() || (signedIn() && existing().customerUid == request.auth.uid);
+      allow update: if resolveRequest();
+      allow delete: if false;
+    }
+
+    match /assistanceRequests/{id} {
+      allow create: if customerRequestCreate(['message']) && isShortString(incoming().message, 200);
+      allow read: if isFrontDesk() || (signedIn() && existing().customerUid == request.auth.uid);
+      allow update: if resolveRequest();
+      allow delete: if false;
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

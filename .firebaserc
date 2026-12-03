@@ -1,0 +1,7 @@
+{
+  "projects": {
+    "default": "the-green-cup-cafe",
+    "prod": "the-green-cup-cafe",
+    "local": "demo-green-cup-cafe"
+  }
+}

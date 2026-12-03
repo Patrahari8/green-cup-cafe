@@ -1,0 +1,175 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/fraunces';
+@import '@fontsource-variable/fraunces/wght-italic.css';
+@import '@fontsource/marcellus';
+@import '@fontsource-variable/dm-sans';
+
+/*
+  Green Cup design tokens — see DESIGN_SYSTEM.md and the live /design-system page.
+  Sources (nothing invented from the name):
+  - Forest greens: the Instagram badge logo and "Coming soon" posts.
+  - Paper / ink / sepia: sampled from the printed menu (FINAL GCC MENU.pdf, paper #EFE8DE).
+  - Cream: the logo disc fill. Coffee: the coffee-stain artwork on the menu.
+  - Veg: the VEG mark printed on every menu page (#007F00).
+  Exact hexes from the owner's logo file can replace the forest scale 1:1.
+*/
+@theme {
+  /* Brand — forest scale (logo green) */
+  --color-forest-950: #102414;
+  --color-forest-900: #163319;
+  --color-forest-800: #1f4423;
+  --color-forest-700: #24502a;
+  --color-forest-600: #2f6b34;
+  --color-forest-500: #4b8a4c;
+  --color-sage-300: #a9c29a;
+  --color-sage-200: #cfdcc3;
+  --color-sage-100: #e2eadb;
+
+  /* Neutrals — menu paper and type */
+  --color-cream: #f7f2e8;
+  --color-paper: #efe8de;
+  --color-paper-soft: #f6f1ea;
+  --color-paper-deep: #e4d9ca;
+  --color-card: #fbf8f3;
+  --color-ink: #1e1b17;
+  --color-ink-soft: #5e5448;
+  --color-ink-faint: #6f6558; /* 4.7:1 on paper — passes AA for small text */
+  --color-line: #ddd2c4;
+
+  /* Warm accents — menu illustrations */
+  --color-sepia: #a88b6c;
+  --color-coffee: #6b4a2e;
+
+  /* Semantic aliases used by components */
+  --color-green: var(--color-forest-700);
+  --color-green-deep: var(--color-forest-800);
+  --color-green-tint: var(--color-sage-100);
+  --color-veg: #007f00;
+  --color-danger: #a23b2a;
+  --color-danger-tint: #f5e1dc;
+  --color-amber: #8a5409; /* 5.2:1 on amber-tint */
+  --color-amber-tint: #f6e8cf;
+
+  --font-display: 'Fraunces Variable', 'Georgia', serif;
+  --font-caps: 'Marcellus', 'Georgia', serif;
+  --font-sans: 'DM Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --radius-card: 1.125rem;
+  --shadow-card: 0 1px 0 rgb(30 27 23 / 0.04), 0 6px 18px -10px rgb(30 27 23 / 0.18);
+  --shadow-lift: 0 12px 32px -12px rgb(31 74 36 / 0.45);
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-paper font-sans text-ink antialiased sm:bg-paper-deep;
+    min-height: 100dvh;
+  }
+  :focus-visible {
+    outline: 2.5px solid var(--color-green);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+@layer components {
+  /* Letter-spaced section titles, echoing "H O T   B E V E R A G E S" on the menu. */
+  .caps-title {
+    font-family: var(--font-caps);
+    text-transform: uppercase;
+    letter-spacing: 0.32em;
+  }
+
+  /* Name ........ price — the dotted leader from the printed menu. */
+  .leader {
+    flex: 1 1 auto;
+    min-width: 1.25rem;
+    margin: 0 0.4rem 0.32rem;
+    border-bottom: 2px dotted color-mix(in srgb, var(--color-ink) 30%, transparent);
+  }
+
+  .paper-texture {
+    background-color: var(--color-paper);
+    background-image:
+      radial-gradient(circle at 12% 8%, rgb(168 139 108 / 0.14), transparent 38%),
+      radial-gradient(circle at 92% 96%, rgb(168 139 108 / 0.1), transparent 34%);
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .safe-bottom {
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+}
+
+@utility btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 font-semibold transition
+      active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100;
+    min-height: 2.875rem;
+}
+
+@utility btn-primary {
+    @apply btn bg-green text-white hover:bg-green-deep;
+}
+
+@utility btn-secondary {
+    @apply btn border border-line bg-card text-ink hover:bg-paper-soft;
+}
+
+@utility btn-ghost {
+    @apply btn text-ink-soft hover:bg-ink/5;
+}
+
+@utility btn-danger {
+    @apply btn bg-danger text-white hover:brightness-95;
+}
+
+@utility card {
+    @apply rounded-[var(--radius-card)] border border-line/70 bg-card;
+    box-shadow: var(--shadow-card);
+}
+
+@utility field {
+    @apply w-full rounded-xl border border-line bg-card px-3.5 py-3 text-[15px] text-ink placeholder:text-ink-faint
+      focus:border-green focus:outline-none focus:ring-2 focus:ring-green/20;
+}
+
+@utility label {
+    @apply mb-1.5 block text-sm font-medium text-ink-soft;
+}
+
+@utility chip {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
