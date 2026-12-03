@@ -43,7 +43,6 @@ export function QrPoster({ url }: { url: string }) {
           <p className="mt-[3.4cqw] flex items-center gap-[2cqw] whitespace-nowrap text-[2.9cqw] font-semibold uppercase tracking-[0.22em] text-forest-800">
             <Leaf className="size-[3.4cqw] -scale-x-100" /> Scan · Choose · Order <Leaf className="size-[3.4cqw]" />
           </p>
-          <p className="mt-[1cqw] text-[3cqw] text-ink-soft">Scan, choose and order in one tap</p>
 
           <div className="mt-auto w-full pt-[3.5cqw]">
             <div className="border-t border-line pt-[2.4cqw] text-[2.8cqw] text-ink-soft">Pay at the counter · Cash · UPI · Card</div>
