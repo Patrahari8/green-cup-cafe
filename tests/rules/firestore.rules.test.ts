@@ -67,7 +67,7 @@ const nobody = () => env.unauthenticatedContext().firestore();
 
 function newOrder(overrides: Record<string, unknown> = {}, uid = 'guest1') {
   return {
-    orderRef: 'T1-ABCD',
+    orderRef: 'GC-ABCD',
     tableId: 't1',
     tableToken: TOKEN,
     tableNumber: 1,
@@ -75,7 +75,7 @@ function newOrder(overrides: Record<string, unknown> = {}, uid = 'guest1') {
     customerUid: uid,
     customerName: 'Asha',
     customerNote: '',
-    items: [{ itemId: 'cappuccino', quantity: 2, optionIds: [] }],
+    items: 'cappuccino*2',
     status: 'PLACED',
     paymentStatus: 'UNPAID',
     open: true,
@@ -114,7 +114,6 @@ function paymentBatch(
 
 const acceptedFields = {
   status: 'ACCEPTED',
-  tableSessionId: 's1',
   verifiedItems: [{ itemId: 'cappuccino', name: 'Cappuccino', quantity: 2, unitPricePaise: 5000, options: [], lineTotalPaise: 10000 }],
   verifiedSubtotalPaise: 10000,
   verifiedTaxPaise: 0,
@@ -175,38 +174,41 @@ describe('customer order creation', () => {
     ['session id', { tableSessionId: 's1' }],
     ['acceptedBy (extra key)', { acceptedBy: 'guest1' }],
     ['client timestamp', { createdAt: new Date('2020-01-01') }],
-    ['empty items', { items: [] }],
-    ['too many lines', { items: Array.from({ length: 21 }, () => ({ itemId: 'x', quantity: 1, optionIds: [] })) }],
+    ['empty items', { items: '' }],
+    ['too many lines', { items: Array.from({ length: 21 }, () => 'x*1').join(';') }],
     ['long note', { customerNote: 'x'.repeat(301) }],
   ])('rejects a customer-set %s', async (_label, overrides) => {
     await assertFails(setDoc(doc(guest(), 'orders/o1'), newOrder(overrides)));
   });
-  it('accepts a 5-line order with options (within the current limit)', async () => {
-    const items = Array.from({ length: 5 }, (_, i) => ({ itemId: `item-${i}`, quantity: 2, optionIds: [] as string[] }));
-    await assertSucceeds(setDoc(doc(guest(), 'orders/o1'), newOrder({ items })));
-  });
   it.each([
-    ['a null line', [null]],
-    ['a line without optionIds', [{ itemId: 'x', quantity: 1 }]],
-    ['a zero quantity', [{ itemId: 'x', quantity: 0, optionIds: [] }]],
-    ['a string quantity', [{ itemId: 'x', quantity: '2', optionIds: [] }]],
-    ['an extra field (price)', [{ itemId: 'x', quantity: 1, optionIds: [], pricePaise: 1 }]],
-    ['a non-string option id', [{ itemId: 'x', quantity: 1, optionIds: [{ big: 'map' }] }]],
-    ['too many options', [{ itemId: 'x', quantity: 1, optionIds: ['a', 'b', 'c', 'd', 'e'] }]],
-    ['a bad line hidden at position 20', [...Array.from({ length: 19 }, () => ({ itemId: 'x', quantity: 1, optionIds: [] })), { itemId: 'x' }]],
+    ['a list instead of the string form', [{ itemId: 'x', quantity: 1, options: '' }]],
+    ['a zero quantity', 'x*0'],
+    ['quantity above 20', 'x*21'],
+    ['a smuggled price', 'x*1;price=100'],
+    ['upper-case ids', 'Nachos*1'],
+    ['21 lines', Array.from({ length: 21 }, () => 'x*1').join(';')],
+    ['an oversized string', `${'a'.repeat(80)}*1;`.repeat(60)],
   ])('rejects items with %s', async (_label, items) => {
     await assertFails(setDoc(doc(guest(), 'orders/o1'), newOrder({ items })));
   });
-  // KNOWN BUG (Firebase app not released): per-line validation exceeds Firestore's
-  // 1,000-expression limit from ~8 lines. `it.fails` keeps this visible; flip to `it`
-  // once validItems is cheaper. See PROJECT_STATUS.md.
-  it.fails('KNOWN BUG: accepts the largest allowed order (20 lines × 4 options)', async () => {
-    const items = Array.from({ length: 20 }, (_, i) => ({ itemId: `item-${i}`, quantity: 20, optionIds: ['a', 'b', 'c', 'd'] }));
+  it('accepts the largest allowed order (20 lines × 4 options)', async () => {
+    const items = Array.from({ length: 20 }, (_, i) => `item-${i}*20:milk-oat,extra-shot,syrup-hazelnut,less-sugar`).join(';');
     await assertSucceeds(setDoc(doc(guest(), 'orders/o1'), newOrder({ items })));
   });
-  it('order reference must belong to the table', async () => {
-    await assertFails(setDoc(doc(guest(), 'orders/o1'), newOrder({ orderRef: 'T2-ABCD' })));
-    await assertFails(setDoc(doc(guest(), 'orders/o2'), newOrder({ orderRef: 'T1-ABCD-evil' })));
+  it('order number must be GC-XXXX', async () => {
+    await assertFails(setDoc(doc(guest(), 'orders/o1'), newOrder({ orderRef: 'T1-ABCD' })));
+    await assertFails(setDoc(doc(guest(), 'orders/o2'), newOrder({ orderRef: 'GC-ABCD-evil' })));
+  });
+  it.each([
+    ['missing', undefined],
+    ['too short', 'A'],
+    ['only spaces', '    '],
+    ['too long', 'x'.repeat(41)],
+    ['not text', 42],
+  ])('requires a customer name (%s)', async (_label, customerName) => {
+    const order: Record<string, unknown> = newOrder({ customerName });
+    if (customerName === undefined) delete order.customerName;
+    await assertFails(setDoc(doc(guest(), 'orders/o1'), order));
   });
   it('rejects unknown, deactivated or mismatched tables', async () => {
     await assertFails(setDoc(doc(guest(), 'orders/o1'), newOrder({ tableToken: 'nope1234567890abcdefXYZ' })));
@@ -242,7 +244,7 @@ describe('customer order reads & updates', () => {
     await seedOrder('accepted', { customerUid: 'guest1', ...acceptedFields });
     await assertFails(updateDoc(doc(guest('guest1'), 'orders/accepted'), { status: 'CANCELLED', open: false, updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(doc(guest('guest1'), 'orders/mine'), { status: 'ACCEPTED', updatedAt: serverTimestamp() }));
-    await assertFails(updateDoc(doc(guest('guest1'), 'orders/mine'), { items: [{ itemId: 'x', quantity: 1, optionIds: [] }], updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(guest('guest1'), 'orders/mine'), { items: 'x*1', updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(doc(guest('guest1'), 'orders/mine'), { paymentStatus: 'PAID', updatedAt: serverTimestamp() }));
   });
 });
@@ -318,66 +320,48 @@ describe('reception', () => {
     await assertFails(updateDoc(doc(db, 'orders/partpaid'), { status: 'CANCELLED', rejectReason: 'x', open: true, updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(doc(staff('kitchen'), 'orders/walkout'), { status: 'SERVED', updatedAt: serverTimestamp() }));
   });
-  it('accept must link the table’s live session', async () => {
+  it('accept cannot attach a table session', async () => {
     await assertFails(updateDoc(doc(staff('reception'), 'orders/o1'), { ...acceptedFields, tableSessionId: 'made-up', acceptedBy: 'reception', acceptedAt: serverTimestamp(), updatedAt: serverTimestamp() }));
   });
   it('status history must match the transition in the same batch', async () => {
-    const db = staff('kitchen');
+    const db = staff('reception');
     await seedOrder('h1', acceptedFields);
-    await assertFails(addDoc(collection(db, 'orderStatusHistory'), { orderId: 'h1', fromStatus: 'ACCEPTED', toStatus: 'SERVED', changedBy: 'kitchen', changedAt: serverTimestamp(), note: '' }));
+    await assertFails(addDoc(collection(db, 'orderStatusHistory'), { orderId: 'h1', fromStatus: 'ACCEPTED', toStatus: 'SERVED', changedBy: 'reception', changedAt: serverTimestamp(), note: '' }));
     const batch = writeBatch(db);
-    batch.update(doc(db, 'orders/h1'), { status: 'PREPARING', preparingAt: serverTimestamp(), updatedAt: serverTimestamp() });
-    batch.set(doc(collection(db, 'orderStatusHistory')), { orderId: 'h1', fromStatus: 'ACCEPTED', toStatus: 'PREPARING', changedBy: 'kitchen', changedAt: serverTimestamp(), note: '' });
+    batch.update(doc(db, 'orders/h1'), { status: 'READY', readyAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    batch.set(doc(collection(db, 'orderStatusHistory')), { orderId: 'h1', fromStatus: 'ACCEPTED', toStatus: 'READY', changedBy: 'reception', changedAt: serverTimestamp(), note: '' });
     await assertSucceeds(batch.commit());
   });
 });
 
-describe('table sessions', () => {
-  function openSession(db: ReturnType<typeof staff>, tableId: string, sessionId: string) {
-    const batch = writeBatch(db);
-    batch.set(doc(db, `tableSessions/${sessionId}`), { tableId, tableNumber: tableId === 't3' ? 3 : 1, status: 'OPEN', openedAt: serverTimestamp(), openedBy: 'reception', closedAt: null, closedBy: null });
-    batch.update(doc(db, `tables/${tableId}`), { currentSessionId: sessionId });
-    return batch;
-  }
-  it('opens a session on a free table', async () => {
-    await assertSucceeds(openSession(staff('reception'), 't3', 'new1').commit());
-  });
-  it('cannot open a second session while one is live', async () => {
-    await assertFails(openSession(staff('reception'), 't1', 'dupe').commit());
-  });
-  it('a session without moving the table pointer is denied', async () => {
+describe('table sessions (unused)', () => {
+  it('are read-only for everyone', async () => {
     const db = staff('reception');
-    await assertFails(setDoc(doc(db, 'tableSessions/loose'), { tableId: 't3', tableNumber: 3, status: 'OPEN', openedAt: serverTimestamp(), openedBy: 'reception', closedAt: null, closedBy: null }));
-  });
-  it('closing clears the table pointer in the same batch', async () => {
-    const db = staff('reception');
-    const close = { status: 'CLOSED', closedAt: serverTimestamp(), closedBy: 'reception' };
-    await assertFails(updateDoc(doc(db, 'tableSessions/s1'), close));
-    const batch = writeBatch(db);
-    batch.update(doc(db, 'tables/t1'), { currentSessionId: null });
-    batch.update(doc(db, 'tableSessions/s1'), close);
-    await assertSucceeds(batch.commit());
-  });
-  it('kitchen cannot touch sessions or table pointers', async () => {
-    await assertFails(openSession(staff('kitchen'), 't3', 'k1').commit());
+    await assertSucceeds(getDoc(doc(db, 'tableSessions/s1')));
+    await assertFails(setDoc(doc(db, 'tableSessions/new1'), { tableId: 't3', tableNumber: 3, status: 'OPEN', openedAt: serverTimestamp(), openedBy: 'reception', closedAt: null, closedBy: null }));
+    await assertFails(updateDoc(doc(db, 'tables/t1'), { currentSessionId: null }));
   });
 });
 
-describe('kitchen', () => {
+describe('marking ready (reception only, no kitchen screen)', () => {
   beforeEach(async () => {
     await seedOrder('placed', {});
     await seedOrder('accepted', acceptedFields);
+    await seedOrder('legacy', { ...acceptedFields, status: 'PREPARING' });
   });
-  it('moves ACCEPTED → PREPARING → READY', async () => {
-    const db = staff('kitchen');
-    await assertSucceeds(updateDoc(doc(db, 'orders/accepted'), { status: 'PREPARING', preparingAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+  it('reception moves ACCEPTED → READY (and legacy PREPARING → READY)', async () => {
+    const db = staff('reception');
     await assertSucceeds(updateDoc(doc(db, 'orders/accepted'), { status: 'READY', readyAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(doc(db, 'orders/legacy'), { status: 'READY', readyAt: serverTimestamp(), updatedAt: serverTimestamp() }));
   });
-  it('cannot accept, serve, cancel, or touch money', async () => {
+  it('PREPARING is no longer set', async () => {
+    await assertFails(updateDoc(doc(staff('reception'), 'orders/accepted'), { status: 'PREPARING', preparingAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+  });
+  it('a legacy kitchen login can read orders but change nothing and see no money', async () => {
     const db = staff('kitchen');
+    await assertSucceeds(getDoc(doc(db, 'orders/accepted')));
+    await assertFails(updateDoc(doc(db, 'orders/accepted'), { status: 'READY', readyAt: serverTimestamp(), updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(doc(db, 'orders/placed'), { ...acceptedFields, acceptedBy: 'kitchen', acceptedAt: serverTimestamp(), updatedAt: serverTimestamp() }));
-    await assertFails(updateDoc(doc(db, 'orders/accepted'), { status: 'CANCELLED', open: false, rejectReason: '', updatedAt: serverTimestamp() }));
-    await assertFails(updateDoc(doc(db, 'orders/accepted'), { paidPaise: 10000, paymentStatus: 'PAID', open: true, updatedAt: serverTimestamp() }));
     await assertFails(getDocs(collection(db, 'payments')));
   });
 });

@@ -5,7 +5,8 @@ import { Spinner } from '@/components/Spinner';
 import { useToast } from '@/store/toastStore';
 import type { StaffRole, StaffUser } from '@/types/models';
 
-const ROLES: StaffRole[] = ['RECEPTION', 'KITCHEN', 'ADMIN'];
+/** Two screens only — customer and reception — so staff are reception or admin. */
+const ROLES: StaffRole[] = ['RECEPTION', 'ADMIN'];
 
 /**
  * Staff provisioning (no public sign-up):
@@ -53,6 +54,7 @@ export function StaffAdmin() {
                   <td className="px-4 py-2.5">
                     <select className="field py-1.5" disabled={self} value={member.role} onChange={(e) => save(member.uid, { ...member, role: e.target.value as StaffRole }, false)}>
                       {ROLES.map((r) => <option key={r} value={r}>{r.toLowerCase()}</option>)}
+                      {!ROLES.includes(member.role) && <option value={member.role} disabled>{member.role.toLowerCase()} (no screen)</option>}
                     </select>
                   </td>
                   <td className="px-4 py-2.5">

@@ -2,7 +2,6 @@ import {
   collection,
   doc,
   increment,
-  runTransaction,
   limit,
   onSnapshot,
   orderBy,
@@ -10,7 +9,6 @@ import {
   serverTimestamp,
   where,
   writeBatch,
-  type Transaction,
   type WriteBatch,
 } from 'firebase/firestore';
 import { db } from '@/firebase/config';
@@ -22,7 +20,6 @@ import type {
   Order,
   OrderStatus,
   PaymentMethod,
-  TableSession,
 } from '@/types/models';
 
 type Unsubscribe = () => void;
@@ -57,17 +54,6 @@ export function watchOrdersToSettle(onOrders: (orders: Order[]) => void, onError
   return onSnapshot(toSettle, (snapshot) => onOrders(snapshot.docs.map((d) => d.data())), onError);
 }
 
-/** Kitchen: accepted and in-progress orders only. */
-export function watchKitchenQueue(onOrders: (orders: Order[]) => void, onError: OnError): Unsubscribe {
-  const kitchenOrders = query(
-    refs.orders(),
-    where('status', 'in', ['ACCEPTED', 'PREPARING']),
-    orderBy('createdAt'),
-    limit(100),
-  );
-  return onSnapshot(kitchenOrders, (snapshot) => onOrders(snapshot.docs.map((d) => d.data())), onError);
-}
-
 export function watchOpenBillRequests(onRequests: (requests: BillRequest[]) => void, onError: OnError): Unsubscribe {
   const openRequests = query(refs.billRequests(), where('status', '==', 'OPEN'), orderBy('createdAt', 'desc'), limit(50));
   return onSnapshot(openRequests, (snapshot) => onRequests(snapshot.docs.map((d) => d.data())), onError);
@@ -78,62 +64,33 @@ export function watchOpenAssistance(onRequests: (requests: AssistanceRequest[]) 
   return onSnapshot(openRequests, (snapshot) => onRequests(snapshot.docs.map((d) => d.data())), onError);
 }
 
-export function watchOpenSessions(onSessions: (sessions: TableSession[]) => void, onError: OnError): Unsubscribe {
-  const openSessions = query(refs.sessions(), where('status', 'in', ['OPEN', 'BILL_REQUESTED']), limit(100));
-  return onSnapshot(openSessions, (snapshot) => onSessions(snapshot.docs.map((d) => d.data())), onError);
-}
-
 // ---------- order transitions ----------
 
 function historyEntry(orderId: string, from: OrderStatus, to: OrderStatus, staffUid: string, note: string) {
   return { orderId, fromStatus: from, toStatus: to, changedBy: staffUid, changedAt: serverTimestamp(), note: note.slice(0, 200) };
 }
 
-/** Audit row written in the same batch/transaction as the status change (rules check the pair). */
-function addHistory(writer: WriteBatch | Transaction, orderId: string, from: OrderStatus, to: OrderStatus, staffUid: string, note = '') {
+/** Audit row written in the same batch as the status change (rules check the pair). */
+function addHistory(writer: WriteBatch, orderId: string, from: OrderStatus, to: OrderStatus, staffUid: string, note = '') {
   const ref = doc(collection(db, COLLECTIONS.orderStatusHistory));
-  const entry = historyEntry(orderId, from, to, staffUid, note);
-  if ('commit' in writer) writer.set(ref, entry);
-  else writer.set(ref, entry);
+  writer.set(ref, historyEntry(orderId, from, to, staffUid, note));
 }
 
-/**
- * Accept: store the verified snapshot + totals and link the table's live
- * session, opening one if the table has none. A transaction on the table doc's
- * `currentSessionId` stops two receptionists opening two sessions at once.
- */
+/** Accept: store the verified snapshot + totals (the price the customer pays). */
 export async function acceptOrder(order: Order, verification: VerificationResult, staffUid: string): Promise<void> {
-  const tableRef = doc(db, COLLECTIONS.tables, order.tableId);
-  await runTransaction(db, async (transaction) => {
-    const table = await transaction.get(tableRef);
-    let sessionId = (table.get('currentSessionId') as string | null | undefined) ?? null;
-    if (!sessionId) {
-      const sessionRef = doc(collection(db, COLLECTIONS.tableSessions));
-      sessionId = sessionRef.id;
-      transaction.set(sessionRef, {
-        tableId: order.tableId,
-        tableNumber: order.tableNumber,
-        status: 'OPEN',
-        openedAt: serverTimestamp(),
-        openedBy: staffUid,
-        closedAt: null,
-        closedBy: null,
-      });
-      transaction.update(tableRef, { currentSessionId: sessionId });
-    }
-    transaction.update(doc(db, COLLECTIONS.orders, order.id), {
-      status: 'ACCEPTED',
-      verifiedItems: verification.lines,
-      verifiedSubtotalPaise: verification.subtotalPaise,
-      verifiedTaxPaise: verification.taxPaise,
-      verifiedTotalPaise: verification.totalPaise,
-      acceptedAt: serverTimestamp(),
-      acceptedBy: staffUid,
-      tableSessionId: sessionId,
-      updatedAt: serverTimestamp(),
-    });
-    addHistory(transaction, order.id, order.status, 'ACCEPTED', staffUid);
+  const batch = writeBatch(db);
+  batch.update(doc(db, COLLECTIONS.orders, order.id), {
+    status: 'ACCEPTED',
+    verifiedItems: verification.lines,
+    verifiedSubtotalPaise: verification.subtotalPaise,
+    verifiedTaxPaise: verification.taxPaise,
+    verifiedTotalPaise: verification.totalPaise,
+    acceptedAt: serverTimestamp(),
+    acceptedBy: staffUid,
+    updatedAt: serverTimestamp(),
   });
+  addHistory(batch, order.id, order.status, 'ACCEPTED', staffUid);
+  await batch.commit();
 }
 
 export async function rejectOrder(order: Order, reason: string, staffUid: string): Promise<void> {
@@ -158,17 +115,6 @@ export async function cancelOrder(order: Order, reason: string, staffUid: string
     updatedAt: serverTimestamp(),
   });
   addHistory(batch, order.id, order.status, 'CANCELLED', staffUid, reason);
-  await batch.commit();
-}
-
-export async function markPreparing(order: Order, staffUid: string): Promise<void> {
-  const batch = writeBatch(db);
-  batch.update(doc(db, COLLECTIONS.orders, order.id), {
-    status: 'PREPARING',
-    preparingAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-  addHistory(batch, order.id, order.status, 'PREPARING', staffUid);
   await batch.commit();
 }
 
@@ -273,23 +219,3 @@ export async function resolveRequest(kind: 'billRequests' | 'assistanceRequests'
   await batch.commit();
 }
 
-export async function markSessionBillRequested(sessionId: string): Promise<void> {
-  const batch = writeBatch(db);
-  batch.update(doc(db, COLLECTIONS.tableSessions, sessionId), { status: 'BILL_REQUESTED' });
-  await batch.commit();
-}
-
-/**
- * Closing is only offered by the UI once every order in the session is settled
- * (rules can't query, so this check lives in the reception screen).
- */
-export async function closeSession(session: TableSession, staffUid: string): Promise<void> {
-  const batch = writeBatch(db);
-  batch.update(doc(db, COLLECTIONS.tables, session.tableId), { currentSessionId: null });
-  batch.update(doc(db, COLLECTIONS.tableSessions, session.id), {
-    status: 'CLOSED',
-    closedAt: serverTimestamp(),
-    closedBy: staffUid,
-  });
-  await batch.commit();
-}

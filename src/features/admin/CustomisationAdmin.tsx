@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { deleteEntity, saveEntity, saveOptionWithGroup } from '@/services/menuService';
-import { slugify } from '@/data/menuSource';
+import { entityId } from '@/data/menuSource';
 import { formatPaise, rupeesToPaise } from '@/utils/money';
 import { Spinner } from '@/components/Spinner';
 import { ConfirmButton } from '@/components/ConfirmButton';
@@ -39,7 +39,7 @@ export function CustomisationAdmin() {
           const name = groupName.trim();
           if (!name) return;
           void save(
-            () => saveEntity('customisationGroups', { id: slugify(name), name, required: false, minSelections: 0, maxSelections: 1, optionIds: [], active: true }),
+            () => saveEntity('customisationGroups', { id: entityId(name, 30), name, required: false, minSelections: 0, maxSelections: 1, optionIds: [], active: true }),
             `${name} group added`,
           );
           setGroupName('');
@@ -116,7 +116,7 @@ function GroupCard({
           e.preventDefault();
           const paise = rupeesToPaise(price);
           if (!name.trim() || paise === null) return;
-          const option = { id: `${group.id}-${slugify(name)}`, groupId: group.id, name: name.trim(), additionalPricePaise: paise, active: true };
+          const option = { id: `${group.id}-${entityId(name, 40)}`, groupId: group.id, name: name.trim(), additionalPricePaise: paise, active: true };
           void save(() => saveOptionWithGroup(option, group), `${option.name} added`);
           setName('');
           setPrice('0');

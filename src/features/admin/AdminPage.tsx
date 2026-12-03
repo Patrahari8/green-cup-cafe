@@ -12,7 +12,7 @@ const TABS = [
   { to: 'reports', label: 'Reports', icon: BarChart3 },
   { to: 'menu', label: 'Menu', icon: Coffee },
   { to: 'customisations', label: 'Customisations', icon: SlidersHorizontal },
-  { to: 'tables', label: 'Tables & QR', icon: QrCode },
+  { to: 'tables', label: 'QR code', icon: QrCode },
   { to: 'staff', label: 'Staff', icon: Users },
   { to: 'settings', label: 'Settings', icon: Settings },
 ];

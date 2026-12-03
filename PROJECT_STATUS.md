@@ -7,9 +7,11 @@
   + a long wall counter), so it uses **one QR** (`/#/qr`) and identifies orders by **required
   name + order number** (`GC-XXXX`).
 - **Open for the owner:** confirm 9437218856 is the right WhatsApp number for orders.
-- **Firebase full app** — built and tested against the emulators; independent security review
-  done and fixed (below) except one open limit. Not deployed; nothing written to the real
-  `the-green-cup-cafe` project.
+- **Firebase full app** — adapted to how the cafe works (4 Dec): **two screens** (customer +
+  reception; no kitchen screen — reception tells the chef), **one QR**, required name + `GC-XXXX`
+  order numbers, no tables/sessions; orders close when served and paid. Admin can import the
+  printed menu from the app. Tested end to end on the emulators. Not deployed yet.
+- **Printable bill/receipt:** waiting for a sample of how the cafe bills today (GST or not).
 
 ## Independent review (3 Dec) — findings and fixes
 
@@ -23,7 +25,7 @@
 | Options from inactive groups priced | Rejected in verification and not published |
 | History rows forgeable | Rules require history to match the transition in the same batch |
 | Unused index; session docs without shape check | Removed / `hasOnly` + table check |
-| **Open:** per-line validation hits Firestore’s 1,000-expression limit from ~8 lines | Tracked by an `it.fails` rules test; must be redesigned before the Firebase app ships |
+| Per-line validation hit Firestore’s 1,000-expression limit from ~8 lines | Lines stored as one string checked by one regex; 20 lines × 4 choices verified by a rules test |
 
 ## Asset mapping
 
@@ -48,7 +50,7 @@
 | 4 | Tables & QR: opaque tokens, print cards, PNG download, deactivate, rotate | ✅ |
 | 5 | Customer ordering: menu, item, cart, checkout, idempotent order, live status, cancel | ✅ |
 | 6 | Reception: live queue, price verification, accept/reject, bill & help requests | ✅ |
-| 7 | Kitchen display | ✅ |
+| 7 | Kitchen display | removed 4 Dec — two screens only (owner’s decision) |
 | 8 | Payments (cash/UPI/card, partial, refund), table sessions, reports + CSV | ✅ |
 | 9 | Deploy to Firebase, App Check, real-phone QR test | ⏳ waiting for the owner's go-ahead |
 | — | Design system (`DESIGN_SYSTEM.md`, `/design-system`) | ✅ |
@@ -66,8 +68,7 @@ opened, **part payment ₹100 cash then ₹105 UPI**, mark served, requests reso
 when settled, sold-out item blocks Accept + reject with reason, 5% tax line (₹70 → ₹73.50),
 cancel a paid order → stays on board → refund by card.
 
-Kitchen: start preparing → customer phone updates live, mark ready; kitchen user cannot open
-`/reception` or `/admin` (redirected), cannot read payments (rules test).
+Kitchen screen: removed 4 Dec (owner: reception tells the chef). Reception now marks orders ready.
 
 Admin: reports (value ₹205 vs collected ₹205 split UPI/Cash, item-wise, order list), menu search +
 sold-out toggle, item editor, customisation group/option, tables add/deactivate/re-activate, QR

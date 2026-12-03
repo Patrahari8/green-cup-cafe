@@ -48,7 +48,7 @@ export function StaffLoginPage() {
       <form onSubmit={onSubmit} className="card w-full max-w-sm p-7" noValidate>
         <Logo size={88} className="mx-auto" />
         <h1 className="mt-4 text-center font-display text-2xl font-semibold">Staff sign in</h1>
-        <p className="mt-1 text-center text-sm text-ink-soft">Reception, kitchen and admin</p>
+        <p className="mt-1 text-center text-sm text-ink-soft">Reception and admin</p>
         <div className="mt-6 space-y-4">
           <div>
             <label htmlFor="email" className="label">Email</label>

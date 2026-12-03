@@ -5,13 +5,13 @@ describe('canTransition', () => {
   it.each([
     ['RECEPTION', 'PLACED', 'ACCEPTED', true],
     ['RECEPTION', 'PLACED', 'REJECTED', true],
+    ['RECEPTION', 'ACCEPTED', 'READY', true],
+    ['RECEPTION', 'ACCEPTED', 'PREPARING', false],
     ['RECEPTION', 'READY', 'SERVED', true],
+    ['RECEPTION', 'SERVED', 'CANCELLED', true],
     ['RECEPTION', 'SERVED', 'PLACED', false],
-    ['KITCHEN', 'ACCEPTED', 'PREPARING', true],
-    ['KITCHEN', 'PREPARING', 'READY', true],
-    ['KITCHEN', 'PLACED', 'ACCEPTED', false],
-    ['KITCHEN', 'READY', 'SERVED', false],
-    ['KITCHEN', 'ACCEPTED', 'CANCELLED', false],
+    ['RECEPTION', 'PLACED', 'SERVED', false],
+    ['KITCHEN', 'ACCEPTED', 'READY', false],
     ['ADMIN', 'PLACED', 'CANCELLED', true],
   ] as const)('%s: %s → %s = %s', (role, from, to, expected) => {
     expect(canTransition(role, from, to)).toBe(expected);

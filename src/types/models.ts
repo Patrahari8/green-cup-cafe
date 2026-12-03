@@ -204,6 +204,7 @@ export interface BillRequest {
   tableId: string;
   tableNumber: number;
   customerUid: string;
+  customerName?: string;
   status: RequestStatus;
   createdAt?: TimestampLike;
   resolvedAt?: TimestampLike | null;
@@ -215,6 +216,7 @@ export interface AssistanceRequest {
   tableId: string;
   tableNumber: number;
   customerUid: string;
+  customerName?: string;
   message: string;
   status: RequestStatus;
   createdAt?: TimestampLike;

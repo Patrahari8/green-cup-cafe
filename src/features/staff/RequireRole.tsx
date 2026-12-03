@@ -23,7 +23,17 @@ export function RequireRole({ roles, children }: { roles: StaffRole[]; children:
         action={<button className="btn-secondary" onClick={() => staffSignOut()}>Sign out</button>}
       />
     );
-  if (!roles.includes(staff.role))
-    return <EmptyState title="Not available for your role" body={`You are signed in as ${staff.role.toLowerCase()}.`} action={<Navigate to={homeFor(staff.role)} replace />} />;
+  if (!roles.includes(staff.role)) {
+    const home = homeFor(staff.role);
+    // Only redirect when the role has a screen it IS allowed on; otherwise show a dead end, never a loop.
+    if (home !== location.pathname) return <Navigate to={home} replace />;
+    return (
+      <EmptyState
+        title="Not available for your role"
+        body={`You are signed in as ${staff.role.toLowerCase()}. Ask the admin to change your role.`}
+        action={<button className="btn-secondary" onClick={() => staffSignOut()}>Sign out</button>}
+      />
+    );
+  }
   return <>{children}</>;
 }

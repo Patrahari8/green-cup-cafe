@@ -2,22 +2,22 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Download, Plus, Printer, RefreshCw } from 'lucide-react';
 import { createTable, listTables, rotateTableToken, setTableActive, tableUrl } from '@/services/adminService';
-import { useSettings } from '@/app/contexts';
 import { Spinner } from '@/components/Spinner';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { useToast } from '@/store/toastStore';
+import { QrPoster } from '@/static/QrPoster';
 import { qrPngDataUrl } from './qr';
-import { QrCard } from './QrCard';
 import type { Table } from '@/types/models';
 
+/**
+ * The cafe has ONE QR (no numbered tables). Its link carries a secret token, so
+ * only people who scanned it in the cafe can order. "New QR" retires a leaked code.
+ */
 export function TablesAdmin() {
-  const settings = useSettings();
   const showToast = useToast((s) => s.show);
-  const [tables, setTables] = useState<Table[] | null>(null);
-  const [number, setNumber] = useState('');
-  const [label, setLabel] = useState('');
+  const [entries, setEntries] = useState<Table[] | null>(null);
 
-  const reload = useCallback(() => listTables().then(setTables), []);
+  const reload = useCallback(() => listTables().then(setEntries), []);
   useEffect(() => {
     void reload();
   }, [reload]);
@@ -32,88 +32,81 @@ export function TablesAdmin() {
     }
   };
 
-  if (!tables) return <Spinner label="Loading tables" />;
-  const nextNumber = Math.max(0, ...tables.map((t) => t.tableNumber)) + 1;
+  if (!entries) return <Spinner label="Loading QR codes" />;
+
+  if (entries.length === 0)
+    return (
+      <div className="card mx-auto max-w-md p-6 text-center">
+        <h2 className="font-display text-xl font-semibold">Create the cafe QR</h2>
+        <p className="mt-2 text-sm text-ink-soft">One code for the whole cafe — put copies at the counter and on the wall. Customers scan it, order with their name, and the order appears on the reception screen.</p>
+        <button className="btn-primary mt-5" onClick={() => act(() => createTable(1, 'Green Cup Cafe'), 'Cafe QR created')}>
+          <Plus className="size-4" /> Create QR
+        </button>
+      </div>
+    );
 
   return (
-    <div>
-      <form
-        className="flex flex-wrap items-end gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const tableNumber = Number(number || nextNumber);
-          if (!Number.isInteger(tableNumber) || tableNumber < 1) return;
-          if (tables.some((t) => t.tableNumber === tableNumber)) return showToast(`Table ${tableNumber} already exists`, 'error');
-          void act(() => createTable(tableNumber, label.trim() || `Table ${tableNumber}`), `Table ${tableNumber} created`);
-          setNumber('');
-          setLabel('');
-        }}
-      >
-        <div>
-          <label className="label" htmlFor="table-number">Table no.</label>
-          <input id="table-number" className="field w-28" inputMode="numeric" placeholder={String(nextNumber)} value={number} onChange={(e) => setNumber(e.target.value)} />
-        </div>
-        <div className="min-w-48 flex-1">
-          <label className="label" htmlFor="table-label">Label</label>
-          <input id="table-label" className="field" placeholder={`Table ${number || nextNumber}`} value={label} onChange={(e) => setLabel(e.target.value)} />
-        </div>
-        <button className="btn-primary"><Plus className="size-4" /> Add table</button>
-        <Link to="/admin/print-qr" className="btn-secondary"><Printer className="size-4" /> Print all QR cards</Link>
-      </form>
-
-      {tables.length === 0 && <p className="mt-8 rounded-2xl border border-dashed border-line p-6 text-center text-sm text-ink-faint">No tables yet — add one to get its QR code.</p>}
-
-      <div className="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-        {tables.map((table) => (
-          <div key={table.id} className={`card flex flex-col items-center p-5 ${table.active ? '' : 'opacity-60'}`}>
-            <QrCard url={tableUrl(table.token)} label={table.label} cafeName={settings.cafeName} />
-            <p className="mt-3 w-full truncate text-center text-xs text-ink-faint" title={tableUrl(table.token)}>{tableUrl(table.token)}</p>
-            <div className="mt-3 flex flex-wrap justify-center gap-2">
+    <div className="grid gap-8">
+      {entries.map((entry) => (
+        <div key={entry.id} className="grid items-start gap-6 md:grid-cols-[minmax(0,360px)_1fr]">
+          <div className={entry.active ? '' : 'opacity-50 grayscale'}>
+            <QrPoster url={tableUrl(entry.token)} />
+          </div>
+          <div className="card p-5">
+            <h2 className="font-display text-xl font-semibold">{entry.label}</h2>
+            <p className={`mt-1 text-sm font-semibold ${entry.active ? 'text-green-deep' : 'text-danger'}`}>
+              {entry.active ? 'Active — customers can order' : 'Paused — this QR can’t place orders'}
+            </p>
+            <p className="mt-3 break-all font-mono text-xs text-ink-faint">{tableUrl(entry.token)}</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link to="/admin/print-qr" className="btn-primary"><Printer className="size-4" /> Print poster</Link>
               <button
-                className="btn-secondary min-h-0 py-2 text-sm"
+                className="btn-secondary"
                 onClick={async () => {
                   const anchor = document.createElement('a');
-                  anchor.href = await qrPngDataUrl(tableUrl(table.token));
-                  anchor.download = `green-cup-${table.label.replace(/\s+/g, '-').toLowerCase()}-qr.png`;
+                  anchor.href = await qrPngDataUrl(tableUrl(entry.token));
+                  anchor.download = 'green-cup-cafe-qr.png';
                   anchor.click();
                 }}
               >
-                <Download className="size-4" /> PNG
+                <Download className="size-4" /> QR image
               </button>
-              <ConfirmButton className="btn-secondary min-h-0 py-2 text-sm" confirmLabel="Confirm new QR" onConfirm={() => act(() => rotateTableToken(table), `${table.label}: new QR issued`)}>
+              <ConfirmButton className="btn-secondary" confirmLabel="Old posters stop working" onConfirm={() => act(() => rotateTableToken(entry), 'New QR issued — reprint the posters')}>
                 <RefreshCw className="size-4" /> New QR
               </ConfirmButton>
               <ConfirmButton
-                className={`min-h-0 py-2 text-sm ${table.active ? 'btn-ghost text-danger' : 'btn-primary'}`}
+                className={entry.active ? 'btn-ghost text-danger' : 'btn-primary'}
                 confirmLabel="Confirm"
-                onConfirm={() => act(() => setTableActive(table, !table.active), `${table.label} ${table.active ? 'deactivated' : 'activated'}`)}
+                onConfirm={() => act(() => setTableActive(entry, !entry.active), entry.active ? 'QR paused' : 'QR active again')}
               >
-                {table.active ? 'Deactivate' : 'Activate'}
+                {entry.active ? 'Pause ordering' : 'Resume ordering'}
               </ConfirmButton>
             </div>
+            <p className="mt-4 text-xs leading-relaxed text-ink-faint">
+              Print from the live site (not a laptop preview), so the code points to the real address. “New QR” is for when a photo of the code is being misused — every printed poster must then be replaced.
+            </p>
           </div>
-        ))}
-      </div>
+        </div>
+      ))}
     </div>
   );
 }
 
 export function PrintQrPage() {
-  const settings = useSettings();
-  const [tables, setTables] = useState<Table[] | null>(null);
+  const [entries, setEntries] = useState<Table[] | null>(null);
   useEffect(() => {
-    void listTables().then((all) => setTables(all.filter((t) => t.active)));
+    void listTables().then((all) => setEntries(all.filter((t) => t.active)));
   }, []);
-  if (!tables) return <Spinner label="Preparing cards" />;
+  if (!entries) return <Spinner label="Preparing poster" />;
   return (
-    <div className="bg-white p-6">
+    <div className="qr-print-page min-h-dvh bg-white p-6">
       <div className="no-print mb-6 flex items-center gap-3">
         <Link to="/admin/tables" className="btn-secondary">Back</Link>
         <button className="btn-primary" onClick={() => window.print()}><Printer className="size-4" /> Print</button>
-        <span className="text-sm text-ink-soft">{tables.length} active tables</span>
+        <span className="text-sm text-ink-soft">A5, one poster per page — keep “Background graphics” on.</span>
       </div>
       <div className="flex flex-wrap gap-6">
-        {tables.map((table) => <QrCard key={table.id} url={tableUrl(table.token)} label={table.label} cafeName={settings.cafeName} />)}
+        {entries.map((entry) => <QrPoster key={entry.id} url={tableUrl(entry.token)} />)}
       </div>
     </div>
   );

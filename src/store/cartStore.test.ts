@@ -38,7 +38,7 @@ describe('cartStore', () => {
     const first = useCartStore.getState().beginCheckout();
     const second = useCartStore.getState().beginCheckout();
     expect(second).toEqual(first);
-    expect(first.orderRef.startsWith('T4-')).toBe(true);
+    expect(first.orderRef).toMatch(/^GC-[A-Z2-9]{4}$/);
   });
 
   it('starts a new checkout id when the cart changes', () => {

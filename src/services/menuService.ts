@@ -11,6 +11,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '@/firebase/config';
 import { COLLECTIONS, refs } from '@/firebase/collections';
+import { SOURCE_CAFE, SOURCE_CATEGORIES, SOURCE_ITEMS } from '@/data/menuSource';
 import type {
   Category,
   CustomisationGroup,
@@ -92,4 +93,31 @@ export async function saveOptionWithGroup(option: CustomisationOption, group: Cu
   const optionIds = group.optionIds.includes(option.id) ? group.optionIds : [...group.optionIds, option.id];
   batch.set(doc(db, COLLECTIONS.customisationGroups, group.id), { ...withoutId(group), optionIds, updatedAt: serverTimestamp() });
   await batch.commit();
+}
+
+/**
+ * One-time setup from the printed menu (FINAL GCC MENU.pdf): 4 categories,
+ * 72 items, cafe details. Runs as the signed-in admin — no service-account key.
+ */
+export async function importPrintedMenu(): Promise<{ categories: number; items: number }> {
+  const batch = writeBatch(db);
+  const stamp = { createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
+  for (const category of SOURCE_CATEGORIES) {
+    batch.set(doc(db, COLLECTIONS.categories, category.id), {
+      name: category.name, description: '', imagePath: category.imagePath, sortOrder: category.sortOrder, active: true, ...stamp,
+    });
+  }
+  SOURCE_ITEMS.forEach((item, index) => {
+    batch.set(doc(db, COLLECTIONS.menuItems, item.id), {
+      name: item.name, description: '', categoryId: item.categoryId, pricePaise: item.priceRupees * 100,
+      imagePath: item.imagePath, isVegetarian: true, available: true, sortOrder: index + 1, customisationGroupIds: [], ...stamp,
+    });
+  });
+  batch.set(doc(db, COLLECTIONS.cafeSettings, 'main'), {
+    cafeName: SOURCE_CAFE.cafeName, address: SOURCE_CAFE.address, phone: SOURCE_CAFE.phone, instagram: SOURCE_CAFE.instagram,
+    taxEnabled: false, taxRateBasisPoints: 0, currency: 'INR', acceptingOrders: true, updatedAt: serverTimestamp(),
+  });
+  await batch.commit();
+  await publishMenu(await loadFullMenu());
+  return { categories: SOURCE_CATEGORIES.length, items: SOURCE_ITEMS.length };
 }

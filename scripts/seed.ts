@@ -54,25 +54,23 @@ async function seedSettings() {
   console.log('Seeded cafe settings (tax OFF until the owner confirms a rate).');
 }
 
-/** Emulator only: demo tables + test staff. Real staff are created in the Console. */
+/** Emulator only: the single cafe QR + test staff. Real staff are created in the Console. */
 async function seedEmulatorExtras() {
   const tables = await db.collection('tables').limit(1).get();
   if (tables.empty) {
     const batch = db.batch();
-    for (let n = 1; n <= 6; n++) {
-      const tableRef = db.collection('tables').doc();
-      const token = newToken();
-      batch.set(tableRef, { tableNumber: n, label: `Table ${n}`, token, active: true, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
-      batch.set(db.doc(`tableTokens/${token}`), { tableId: tableRef.id, tableNumber: n, label: `Table ${n}`, active: true });
-    }
+    // One QR for the whole cafe (no numbered tables).
+    const tableRef = db.collection('tables').doc();
+    const token = newToken();
+    batch.set(tableRef, { tableNumber: 1, label: 'Green Cup Cafe', token, active: true, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+    batch.set(db.doc(`tableTokens/${token}`), { tableId: tableRef.id, tableNumber: 1, label: 'Green Cup Cafe', active: true });
     await batch.commit();
-    console.log('Created 6 demo tables.');
+    console.log('Created the cafe QR.');
   }
 
   const staff = [
     { email: 'admin@greencup.test', displayName: 'Cafe Admin', role: 'ADMIN' },
     { email: 'reception@greencup.test', displayName: 'Front Desk', role: 'RECEPTION' },
-    { email: 'kitchen@greencup.test', displayName: 'Kitchen', role: 'KITCHEN' },
   ];
   for (const member of staff) {
     const user = await auth.getUserByEmail(member.email).catch(() => auth.createUser({ email: member.email, password: 'greencup123', displayName: member.displayName }));
@@ -82,7 +80,7 @@ async function seedEmulatorExtras() {
 
   const sample = await db.collection('tables').where('tableNumber', '==', 1).limit(1).get();
   const token = sample.docs[0]?.get('token');
-  if (token) console.log(`Customer QR link for Table 1: http://localhost:5173/t/${token}`);
+  if (token) console.log(`Cafe QR link: http://localhost:5173/t/${token}`);
 }
 
 async function main() {

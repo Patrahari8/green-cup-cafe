@@ -179,18 +179,13 @@ function CategoryNav({ categories, activeId, onSelect }: { categories: Category[
 }
 
 function MenuHero() {
-  const table = useCartStore((state) => state.table);
   const canOrder = useCanOrder();
   const settings = useSettings();
   return (
     // Bold two-tone headline on the cream sheet (veg is already in the header pill).
     <div className="relative px-5 pb-3 pt-5">
       <h1 className="font-display text-[34px] font-bold leading-none tracking-tight text-forest-900">
-        {table ? (
-          <>Welcome to <span className="text-terracotta">{table.label}</span></>
-        ) : (
-          <>Our <span className="text-terracotta">Menu</span></>
-        )}
+        Our <span className="text-terracotta">Menu</span>
       </h1>
       <p className="mt-1.5 text-[15px] text-ink-soft">
         {IS_STATIC ? 'Order on WhatsApp · Pay at the counter' : 'Order from your phone · Pay at the counter'}

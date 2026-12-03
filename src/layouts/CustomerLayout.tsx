@@ -28,16 +28,10 @@ export function CustomerLayout() {
           </span>
         </Link>
         <div className="flex items-center gap-2">
-          {table ? (
-            <span className="mt-2 flex items-center gap-1.5 rounded-full border border-cream/40 px-2.5 py-1.5 text-xs font-semibold text-cream" aria-label={`You are at ${table.label}`}>
-              {table.label}
-            </span>
-          ) : (
-            <span className="mt-2 flex items-center gap-1.5 rounded-full border border-cream/40 px-2.5 py-1.5 text-xs font-semibold text-cream">
-              <VegMark size={14} color="#8FD18F" />
-              100% Veg
-            </span>
-          )}
+          <span className="mt-2 flex items-center gap-1.5 rounded-full border border-cream/40 px-2.5 py-1.5 text-xs font-semibold text-cream">
+            <VegMark size={14} color="#8FD18F" />
+            100% Veg
+          </span>
           {table && !IS_STATIC && (
             <Link to="/orders" className="grid size-10 place-items-center rounded-full text-cream hover:bg-white/10" aria-label="My orders">
               <ReceiptText className="size-5" />

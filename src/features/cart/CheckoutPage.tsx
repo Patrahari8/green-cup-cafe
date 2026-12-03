@@ -22,6 +22,7 @@ export function CheckoutPage() {
     return <EmptyState title="Nothing to check out" action={<Link to="/menu" className="btn-primary">Back to menu</Link>} />;
 
   const { priced, totalPaise } = estimateCart(lines, lookup);
+  const nameValid = customerName.trim().length >= 2;
 
   const submit = async () => {
     if (submitting) return; // guards double taps before React re-renders
@@ -57,7 +58,7 @@ export function CheckoutPage() {
         <ArrowLeft className="size-4" /> Back
       </button>
       <h1 className="mt-1 font-display text-[28px] font-semibold">Confirm order</h1>
-      <p className="text-sm text-ink-soft">{table.label} · pay at the counter</p>
+      <p className="text-sm text-ink-soft">Pay at the counter · we’ll call your name</p>
 
       <div className="card mt-5 p-4">
         <ul className="space-y-2 text-[15px]">
@@ -78,8 +79,9 @@ export function CheckoutPage() {
 
       <div className="mt-6 space-y-4">
         <div>
-          <label htmlFor="name" className="label">Your name <span className="text-ink-faint">(optional)</span></label>
-          <input id="name" className="field" maxLength={40} autoComplete="given-name" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="So we can call you" />
+          <label htmlFor="name" className="label">Your name <span className="text-danger">*</span></label>
+          <input id="name" className="field" maxLength={40} autoComplete="given-name" required aria-describedby="name-help" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="We’ll call this name when it’s ready" />
+          <p id="name-help" className="mt-1 text-xs text-ink-faint">Required — the counter calls out your name and order number.</p>
         </div>
         <div>
           <label htmlFor="note" className="label">Note for the kitchen <span className="text-ink-faint">(optional)</span></label>
@@ -91,8 +93,8 @@ export function CheckoutPage() {
       {!settings.acceptingOrders && <p className="mt-4 rounded-xl bg-amber-tint px-3 py-2.5 text-sm text-amber">We’re not taking orders right now.</p>}
 
       <div className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-xl border-t border-line/70 bg-paper/95 px-4 pt-3 backdrop-blur safe-bottom">
-        <button type="button" className="btn-primary w-full text-base" onClick={submit} disabled={submitting || !settings.acceptingOrders}>
-          {submitting ? <><Loader2 className="size-5 animate-spin" /> Placing order…</> : error ? 'Try again' : 'Place order'}
+        <button type="button" className="btn-primary w-full text-base" onClick={submit} disabled={submitting || !settings.acceptingOrders || !nameValid}>
+          {submitting ? <><Loader2 className="size-5 animate-spin" /> Placing order…</> : !nameValid ? 'Add your name to continue' : error ? 'Try again' : 'Place order'}
         </button>
       </div>
     </div>

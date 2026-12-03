@@ -1,9 +1,10 @@
 # The Green Cup Cafe — QR ordering
 
 Mobile-first dine-in ordering for **The Green Cup Cafe**, Budharaja, Sambalpur.
-Guests scan a table QR, order without an account, and follow their order live; reception verifies
-and accepts orders, records cash/UPI/card payments and closes tables; the kitchen sees a live
-ticket board; the admin manages the menu, tables/QR codes, staff, settings and daily reports.
+Two screens: **customers** scan the cafe's single QR, order with their name (no account) and follow
+the order live; **reception** sees orders arrive, confirms them (and tells the chef), marks them
+ready, records cash/UPI/card payments. The admin manages the menu, the QR poster, staff, settings
+and daily reports. There are no numbered tables — orders are called out by name + `GC-XXXX`.
 
 **Stack:** React 19 + Vite 6 + TypeScript (strict) · Tailwind CSS 4 · React Router 7 · Zustand ·
 React Hook Form + Zod · Firebase (Auth, Cloud Firestore, Hosting) · Vitest.
@@ -18,8 +19,8 @@ No servers, no Cloud Functions — built to run on the Firebase **Spark (no-cost
 | Build | `npm run build:static` | `npm run build` |
 | Hosting | GitHub Pages (free) | Firebase Hosting or GitHub Pages |
 | Backend | none | Firebase Auth + Firestore |
-| Ordering | cart → **“Send order on WhatsApp”** to 9437218856 | live orders, reception, kitchen, payments, reports |
-| QR | **one QR for the whole cafe** → `…/#/menu` (print at `/#/qr`); order identified by **name (required) + order number** like `GC-K7Q2` | opaque per-table tokens from Admin |
+| Ordering | cart → **“Send order on WhatsApp”** to 9437218856 | live orders on the reception screen, payments, reports |
+| QR | **one QR for the whole cafe** → `…/#/menu` (print at `/#/qr`); order identified by **name (required) + order number** like `GC-K7Q2` | one QR with a secret token (Admin → QR code); same name + `GC-XXXX` |
 
 The static build never bundles Firebase. It deploys automatically on every push to `main`
 (`.github/workflows/pages.yml`: lint → unit tests → build → Pages). One-time setup: repo
@@ -46,8 +47,8 @@ npm run seed:emulator
 npm run dev            # http://localhost:5173
 ```
 
-The seed prints a Table 1 QR link. Emulator-only test staff (password `greencup123`):
-`admin@greencup.test`, `reception@greencup.test`, `kitchen@greencup.test` → sign in at `/staff/login`.
+The seed prints the cafe QR link. Emulator-only test staff (password `greencup123`):
+`admin@greencup.test`, `reception@greencup.test` → sign in at `/staff/login`.
 
 Tip: open the customer side on `localhost:5173` and staff on `127.0.0.1:5173` — different origins
 keep the guest and staff sessions apart in one browser.
@@ -95,14 +96,11 @@ npx firebase deploy --only firestore:rules,firestore:indexes --project the-green
 1. Console → Authentication → Users → **Add user** (owner's email + strong password).
 2. Create a service-account key: Project settings → Service accounts → *Generate new private key*.
    Store it **outside the repo** (e.g. `~/keys/gcc-admin.json`). Never commit it.
-3. Seed the menu and grant the role:
-   ```bash
-   export GOOGLE_APPLICATION_CREDENTIALS=~/keys/gcc-admin.json
-   npm run seed:prod
-   npm run set-role -- --prod owner@example.com ADMIN "Owner Name"
-   ```
-   (Alternatively create `users/{uid}` by hand in the Firestore console with
-   `{displayName, email, role: "ADMIN", active: true}`.)
+3. Grant the role **without any key file**: Firestore console → Start collection `users` →
+   Document ID = the User UID → fields `displayName` (string), `email` (string),
+   `role` = `ADMIN` (string), `active` = `true` (boolean).
+   Then sign in at `/staff/login` → Admin → Menu → **Import printed menu**.
+   (A service-account key + `npm run seed:prod` / `set-role` also works, but isn't needed.)
 
 ### Other staff
 
@@ -116,8 +114,8 @@ npm run build
 npx firebase deploy --only hosting,firestore --project the-green-cup-cafe
 ```
 
-Then Admin → *Tables & QR* → add tables → *Print all QR cards*. QR links use the domain the admin
-page is opened on, so generate/print them from the **deployed** site, not localhost.
+Then Admin → *Menu* → **Import printed menu**, and Admin → *QR code* → **Create QR** → *Print poster*.
+The QR link uses the domain the admin page is opened on, so print it from the **deployed** site.
 
 ### App Check (recommended)
 
@@ -129,17 +127,19 @@ Firestore. App Check reduces scripted abuse; it does not replace the rules.
 
 - Guests sign in **anonymously**; their UID scopes which orders they can read. Clearing browser
   data loses access to past orders on that phone (the counter still sees them).
-- Customers can only create `PLACED`/`UNPAID` orders containing item ids + quantities for an
-  **active** table token, and cancel their own order before it is accepted. They can never set
+- Customers can only create `PLACED`/`UNPAID` orders for the **active** cafe QR token, with a name
+  (2–40 chars) and order lines as one compact string (`cappuccino*2:milk-oat;nachos*1`) that the
+  rules check with a single regex — ids + quantities only, max 20 lines × 4 choices. They can
+  cancel their own order before it is confirmed. They can never set
   status, totals, payment fields or timestamps.
 - **Pricing is verified by reception, in the staff browser.** Rules cannot price an arbitrary list
   of items, so the accept screen re-prices every order against the live menu and flags unknown,
   sold-out or invalid lines. This is a business control, not a tamper-proof server check.
 - Payments: a `payments` doc and the order's `paidPaise` must change in the same batch (checked
   with `getAfter`). No card numbers, CVVs or UPI PINs are ever stored.
-- Not solvable without a backend (documented, not hidden): rate-limiting order/request spam,
-  atomic "close table only if every order is settled" (enforced in the UI), and pushing WhatsApp
-  messages.
+- Not solvable without a backend (documented, not hidden): rate-limiting order/request spam
+  (mitigations: App Check, the secret QR token, “Pause ordering”, reception “Reject all”), and
+  pushing WhatsApp messages.
 
 ## 5. Free-tier notes
 
@@ -148,7 +148,7 @@ were not re-checked while building this. Design choices that keep usage low:
 
 - Customers read **one** document for the whole menu (`publicMenu/current`, rebuilt on every admin
   edit) instead of ~80 item docs.
-- Listeners are narrow and bounded (`open == true` orders, kitchen statuses, open requests) and
+- Listeners are narrow and bounded (new / in-progress / to-settle orders, open requests) and
   unsubscribe on unmount; reports page through date ranges (max 2,000 docs per run).
 - Firestore offline cache keeps the menu usable on flaky mobile data.
 

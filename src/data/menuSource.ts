@@ -129,6 +129,18 @@ const BREAKFAST: Row[] = [
   ['Anti Ageing Juice', 40, 'juice'],
 ];
 
+/**
+ * Id for an admin-created menu entity: a slug (what order strings and rules accept,
+ * [a-z0-9-]), max `maxLength`, never empty — names with no Latin letters (Hindi,
+ * emoji) get a short random id instead.
+ */
+export function entityId(name: string, maxLength = 40): string {
+  const slug = slugify(name).slice(0, maxLength).replace(/-+$/, '');
+  if (slug) return slug;
+  const random = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
+  return `item-${random}`;
+}
+
 export function slugify(value: string): string {
   return value
     .toLowerCase()

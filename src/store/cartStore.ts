@@ -100,8 +100,9 @@ export const useCartStore = create<CartState>()(
 
       beginCheckout: () => {
         const existing = get().pendingCheckout;
-        if (existing) return existing;
-        const pending = { orderId: newDocumentId(), orderRef: newOrderRef(get().table?.tableNumber ?? 0) };
+        // Refs saved by an older version ("T1-XXXX") would be denied by the rules.
+        if (existing && /^GC-[A-Z2-9]{4}$/.test(existing.orderRef)) return existing;
+        const pending = { orderId: newDocumentId(), orderRef: newOrderRef() };
         set({ pendingCheckout: pending });
         return pending;
       },

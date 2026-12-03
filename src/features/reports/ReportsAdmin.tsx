@@ -40,11 +40,11 @@ export function ReportsAdmin() {
   const exportCsv = () => {
     if (!data) return;
     const rows: (string | number)[][] = [
-      ['Order ref', 'Created', 'Table', 'Status', 'Payment', 'Verified total (₹)', 'Paid (₹)', 'Items'],
+      ['Order ref', 'Created', 'Name', 'Status', 'Payment', 'Verified total (₹)', 'Paid (₹)', 'Items'],
       ...data.orders.map((o) => [
         o.orderRef,
         formatDateTime(o.createdAt),
-        o.tableNumber,
+        o.customerName,
         o.status,
         o.paymentStatus,
         o.verifiedTotalPaise !== null ? (o.verifiedTotalPaise / 100).toFixed(2) : '',
@@ -144,14 +144,14 @@ function OrderHistory({ orders }: { orders: Order[] }) {
       <div className="overflow-x-auto">
         <table className="mt-3 w-full min-w-[640px] text-sm">
           <thead className="bg-paper-soft text-left text-xs uppercase tracking-wide text-ink-faint">
-            <tr><th className="px-5 py-2">Ref</th><th className="px-5 py-2">Time</th><th className="px-5 py-2">Table</th><th className="px-5 py-2">Status</th><th className="px-5 py-2">Payment</th><th className="px-5 py-2 text-right">Total</th></tr>
+            <tr><th className="px-5 py-2">Ref</th><th className="px-5 py-2">Time</th><th className="px-5 py-2">Name</th><th className="px-5 py-2">Status</th><th className="px-5 py-2">Payment</th><th className="px-5 py-2 text-right">Total</th></tr>
           </thead>
           <tbody className="divide-y divide-line/60">
             {visible.map((order) => (
               <tr key={order.id}>
                 <td className="px-5 py-2 font-medium">{order.orderRef}</td>
                 <td className="px-5 py-2 text-ink-soft">{formatDateTime(order.createdAt)}</td>
-                <td className="px-5 py-2">{order.tableNumber}</td>
+                <td className="px-5 py-2">{order.customerName || '—'}</td>
                 <td className="px-5 py-2"><OrderStatusBadge status={order.status} /></td>
                 <td className="px-5 py-2"><PaymentBadge status={order.paymentStatus} /></td>
                 <td className="px-5 py-2 text-right tabular-nums">{order.verifiedTotalPaise !== null ? formatPaise(order.verifiedTotalPaise) : '—'}</td>

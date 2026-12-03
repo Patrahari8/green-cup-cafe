@@ -39,7 +39,6 @@ service cloud.firestore {
 
     function isAdmin() { return hasRole(['ADMIN']); }
     function isFrontDesk() { return hasRole(['ADMIN', 'RECEPTION']); }
-    function isKitchenCapable() { return hasRole(['ADMIN', 'RECEPTION', 'KITCHEN']); }
 
     function incoming() { return request.resource.data; }
     function existing() { return resource.data; }
@@ -57,52 +56,16 @@ service cloud.firestore {
     }
 
 
-    function validOptionIds(o) {
-      return o is list && o.size() <= 4
-        && (o.size() < 1 || (o[0] is string && o[0].size() <= 80)) && (o.size() < 2 || (o[1] is string && o[1].size() <= 80)) && (o.size() < 3 || (o[2] is string && o[2].size() <= 80)) && (o.size() < 4 || (o[3] is string && o[3].size() <= 80));
-    }
-
-    // One customer order line: ids and a quantity only — never prices.
-    // A missing field makes evaluation error out, which denies the write.
-    function validLine(line) {
-      return line.keys().hasOnly(['itemId', 'quantity', 'optionIds'])
-        && line.itemId is string && line.itemId.size() <= 80
-        && line.quantity is int && line.quantity >= 1 && line.quantity <= 20
-        && validOptionIds(line.optionIds);
-    }
-
-    // Unrolled because rules have no loops; caps keep us under the 1,000-expression limit.
+    // All order lines in ONE string, checked by one regex (src/utils/orderLines.ts holds the
+    // same pattern; orderLines.test.ts fails if they drift): "itemId*qty[:opt,opt…];…".
+    // No nested {n,m} counts — RE2 (production) rejects those even when the emulator accepts
+    // them. Line count is checked with split(); per-line choice count is a client cap.
     function validItems(items) {
-      return items is list && items.size() >= 1 && items.size() <= 20
-          && (items.size() < 1 || validLine(items[0]))
-          && (items.size() < 2 || validLine(items[1]))
-          && (items.size() < 3 || validLine(items[2]))
-          && (items.size() < 4 || validLine(items[3]))
-          && (items.size() < 5 || validLine(items[4]))
-          && (items.size() < 6 || validLine(items[5]))
-          && (items.size() < 7 || validLine(items[6]))
-          && (items.size() < 8 || validLine(items[7]))
-          && (items.size() < 9 || validLine(items[8]))
-          && (items.size() < 10 || validLine(items[9]))
-          && (items.size() < 11 || validLine(items[10]))
-          && (items.size() < 12 || validLine(items[11]))
-          && (items.size() < 13 || validLine(items[12]))
-          && (items.size() < 14 || validLine(items[13]))
-          && (items.size() < 15 || validLine(items[14]))
-          && (items.size() < 16 || validLine(items[15]))
-          && (items.size() < 17 || validLine(items[16]))
-          && (items.size() < 18 || validLine(items[17]))
-          && (items.size() < 19 || validLine(items[18]))
-          && (items.size() < 20 || validLine(items[19]));
+      return items is string && items.size() <= 4000
+        && items.matches('^[a-z0-9-]+[*]([1-9]|1[0-9]|20)(:[a-z0-9,-]+)?(;[a-z0-9-]+[*]([1-9]|1[0-9]|20)(:[a-z0-9,-]+)?)*$')
+        && items.split(';').size() <= 20;
     }
 
-    function tablePath(tableId) {
-      return /databases/$(database)/documents/tables/$(tableId);
-    }
-
-    function sessionPath(sessionId) {
-      return /databases/$(database)/documents/tableSessions/$(sessionId);
-    }
 
     // A table token is valid when its public lookup doc exists and is active,
     // and the table id/number the client sent match it.
@@ -141,17 +104,6 @@ service cloud.firestore {
     match /tables/{tableId} {
       allow read: if isStaff();
       allow write: if isAdmin();
-      // Reception opens/closes the table's single live session (see tableSessions).
-      allow update: if isFrontDesk()
-        && changedOnly(['currentSessionId'])
-        && (
-          (existing().get('currentSessionId', null) == null
-            && incoming().currentSessionId is string
-            && !exists(sessionPath(incoming().currentSessionId))
-            && getAfter(sessionPath(incoming().currentSessionId)).data.status == 'OPEN')
-          || (incoming().currentSessionId == null
-            && getAfter(sessionPath(existing().currentSessionId)).data.status == 'CLOSED')
-        );
     }
 
     // Public lookup by token only (no listing), so a QR scan reveals nothing else.
@@ -214,7 +166,7 @@ service cloud.firestore {
                'customerUid', 'customerName', 'customerNote', 'items', 'status', 'paymentStatus', 'open',
                'verifiedItems', 'verifiedSubtotalPaise', 'verifiedTaxPaise', 'verifiedTotalPaise',
                'paidPaise', 'currency', 'rejectReason', 'createdAt', 'updatedAt'])
-          && data.keys().hasAll(['orderRef', 'tableId', 'tableToken', 'tableNumber', 'customerUid',
+          && data.keys().hasAll(['orderRef', 'tableId', 'tableToken', 'tableNumber', 'customerUid', 'customerName',
                'items', 'status', 'paymentStatus', 'open', 'paidPaise', 'createdAt'])
           && data.customerUid == request.auth.uid
           // Customers can only ever create a fresh, unverified, unpaid order.
@@ -233,8 +185,9 @@ service cloud.firestore {
           && data.get('updatedAt', request.time) == request.time
           && data.orderRef is string
           && data.tableNumber is int
-          && data.orderRef.matches('^T' + string(data.tableNumber) + '-[A-Z2-9]{4}$')
-          && isShortString(data.get('customerName', ''), 40)
+          // Single QR for the whole cafe: orders are identified by name + "GC-XXXX".
+          && data.orderRef.matches('^GC-[A-Z2-9]{4}$')
+          && data.customerName is string && data.customerName.trim().size() >= 2 && data.customerName.size() <= 40
           && isShortString(data.get('customerNote', ''), 300)
           && validItems(data.items)
           && validTable(data)
@@ -255,29 +208,26 @@ service cloud.firestore {
         return existing().status == from && incoming().status == to;
       }
 
-      function kitchenUpdate() {
-        return isKitchenCapable() && incoming().updatedAt == request.time
-          && (
-            (transition('ACCEPTED', 'PREPARING') && incoming().preparingAt == request.time
-              && changedOnly(['status', 'preparingAt', 'updatedAt']))
-            || (transition('PREPARING', 'READY') && incoming().readyAt == request.time
-              && changedOnly(['status', 'readyAt', 'updatedAt']))
-          );
+      // Reception tells the chef in person, then marks the order ready (no kitchen screen).
+      // PREPARING → READY stays allowed for orders created before that change.
+      function markReady() {
+        return isFrontDesk() && incoming().updatedAt == request.time
+          && (transition('ACCEPTED', 'READY') || transition('PREPARING', 'READY'))
+          && incoming().readyAt == request.time
+          && changedOnly(['status', 'readyAt', 'updatedAt']);
       }
 
       function acceptOrder() {
         let data = incoming();
         return transition('PLACED', 'ACCEPTED')
           && changedOnly(['status', 'verifiedItems', 'verifiedSubtotalPaise', 'verifiedTaxPaise',
-               'verifiedTotalPaise', 'acceptedAt', 'acceptedBy', 'tableSessionId', 'updatedAt'])
+               'verifiedTotalPaise', 'acceptedAt', 'acceptedBy', 'updatedAt'])
           && data.acceptedBy == request.auth.uid
           && data.acceptedAt == request.time
           && data.verifiedItems is list && data.verifiedItems.size() >= 1 && data.verifiedItems.size() <= 20
           && isMoney(data.verifiedSubtotalPaise)
           && isMoney(data.verifiedTaxPaise)
-          && data.verifiedTotalPaise == data.verifiedSubtotalPaise + data.verifiedTaxPaise
-          && data.tableSessionId is string
-          && getAfter(tablePath(existing().tableId)).data.get('currentSessionId', null) == data.tableSessionId;
+          && data.verifiedTotalPaise == data.verifiedSubtotalPaise + data.verifiedTaxPaise;
       }
 
       function rejectOrCancel() {
@@ -336,13 +286,13 @@ service cloud.firestore {
       allow get: if isStaff() || (signedIn() && existing().customerUid == request.auth.uid);
       // List queries must be scoped to the caller's uid unless they are staff.
       allow list: if isStaff() || (signedIn() && existing().customerUid == request.auth.uid);
-      allow update: if customerCancel() || kitchenUpdate() || frontDeskUpdate();
+      allow update: if customerCancel() || markReady() || frontDeskUpdate();
       allow delete: if false;
     }
 
     match /orderStatusHistory/{id} {
       allow read: if isStaff();
-      allow create: if isKitchenCapable()
+      allow create: if isFrontDesk()
         && incoming().keys().hasOnly(['orderId', 'fromStatus', 'toStatus', 'changedBy', 'changedAt', 'note'])
         && incoming().orderId is string
         && get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.status == incoming().fromStatus
@@ -355,31 +305,11 @@ service cloud.firestore {
 
     // ---------- table sessions ----------
 
+    // Not used: the cafe has one QR and no tables, so each order closes on its own once
+    // served and paid. Kept read-only for any historic data.
     match /tableSessions/{sessionId} {
       allow read: if isStaff();
-      allow create: if isFrontDesk()
-        && incoming().keys().hasOnly(['tableId', 'tableNumber', 'status', 'openedAt', 'openedBy', 'closedAt', 'closedBy'])
-        && incoming().tableId is string
-        && incoming().tableNumber == get(tablePath(incoming().tableId)).data.tableNumber
-        && incoming().status == 'OPEN'
-        && incoming().openedBy == request.auth.uid
-        && incoming().openedAt == request.time
-        && incoming().get('closedAt', null) == null
-        && incoming().get('closedBy', null) == null
-        // Only when the table has no live session, and it becomes this one.
-        && get(tablePath(incoming().tableId)).data.get('currentSessionId', null) == null
-        && getAfter(tablePath(incoming().tableId)).data.currentSessionId == sessionId;
-      allow update: if isFrontDesk()
-        && changedOnly(['status', 'closedAt', 'closedBy'])
-        && existing().status != 'CLOSED'
-        && (
-          (incoming().status == 'BILL_REQUESTED' && existing().status == 'OPEN')
-          || (incoming().status == 'OPEN' && existing().status == 'BILL_REQUESTED')
-          || (incoming().status == 'CLOSED' && incoming().closedBy == request.auth.uid
-              && incoming().closedAt == request.time
-              && getAfter(tablePath(existing().tableId)).data.get('currentSessionId', null) == null)
-        );
-      allow delete: if false;
+      allow write: if false;
     }
 
     // ---------- payments (front desk only; kitchen has no access) ----------
@@ -418,8 +348,9 @@ service cloud.firestore {
     function customerRequestCreate(extraKeys) {
       let data = incoming();
       return signedIn()
-        && data.keys().hasOnly(['tableId', 'tableToken', 'tableNumber', 'customerUid', 'status',
+        && data.keys().hasOnly(['tableId', 'tableToken', 'tableNumber', 'customerUid', 'customerName', 'status',
              'createdAt'].concat(extraKeys))
+        && isShortString(data.get('customerName', ''), 40)
         && data.customerUid == request.auth.uid
         && data.status == 'OPEN'
         && data.createdAt == request.time

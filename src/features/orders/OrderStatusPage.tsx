@@ -62,7 +62,7 @@ export function OrderStatusPage() {
       <div className="text-center">
         <p className="caps-title text-[11px] text-ink-faint">Order reference</p>
         <p className="mt-1 font-display text-[40px] font-semibold tracking-wide text-green-deep">{order.orderRef}</p>
-        <p className="text-sm text-ink-soft">Table {order.tableNumber}{order.customerName && ` · ${order.customerName}`}</p>
+        <p className="font-display text-lg text-ink">{order.customerName}</p>
       </div>
 
       <div className={`mt-6 rounded-2xl px-4 py-3 text-center font-semibold ${failed ? 'bg-danger-tint text-danger' : 'bg-green-tint text-green-deep'}`} role="status" aria-live="polite">

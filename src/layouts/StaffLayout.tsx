@@ -9,7 +9,6 @@ import type { StaffRole } from '@/types/models';
 
 const LINKS: { to: string; label: string; roles: StaffRole[] }[] = [
   { to: '/reception', label: 'Reception', roles: ['ADMIN', 'RECEPTION'] },
-  { to: '/kitchen', label: 'Kitchen', roles: ['ADMIN', 'RECEPTION', 'KITCHEN'] },
   { to: '/admin', label: 'Admin', roles: ['ADMIN'] },
 ];
 

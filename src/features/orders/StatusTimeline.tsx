@@ -4,8 +4,9 @@ import { STATUS_FLOW, STATUS_LABEL } from '@/utils/orderStatus';
 import { formatTime } from '@/utils/time';
 
 export function StatusTimeline({ order }: { order: Order }) {
-  const currentIndex = STATUS_FLOW.indexOf(order.status);
-  const times = [order.createdAt, order.acceptedAt, order.preparingAt, order.readyAt, order.servedAt];
+  // Legacy PREPARING orders sit on the "Confirmed" step.
+  const currentIndex = STATUS_FLOW.indexOf(order.status === 'PREPARING' ? 'ACCEPTED' : order.status);
+  const times = [order.createdAt, order.acceptedAt, order.readyAt, order.servedAt];
 
   return (
     <ol className="relative space-y-0" aria-label="Order progress">

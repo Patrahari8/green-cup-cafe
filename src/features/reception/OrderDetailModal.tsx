@@ -8,7 +8,6 @@ import { useToast } from '@/store/toastStore';
 import {
   acceptOrder,
   cancelOrder,
-  markPreparing,
   markReady,
   markServed,
   recordPayment,
@@ -54,7 +53,7 @@ export function OrderDetailModal({ order, onClose }: { order: Order; onClose: ()
   const outstanding = order.verifiedTotalPaise !== null ? Math.max(0, order.verifiedTotalPaise - order.paidPaise) : 0;
 
   return (
-    <Modal open title={`${order.orderRef} · Table ${order.tableNumber}`} onClose={onClose} wide>
+    <Modal open title={`${order.customerName || 'Guest'} · ${order.orderRef}`} onClose={onClose} wide>
       <div className="flex flex-wrap items-center gap-2 text-sm text-ink-soft">
         <OrderStatusBadge status={order.status} />
         {order.verifiedTotalPaise !== null && <PaymentBadge status={order.paymentStatus} />}
@@ -84,8 +83,8 @@ export function OrderDetailModal({ order, onClose }: { order: Order; onClose: ()
             <ConfirmButton className="btn-secondary text-danger sm:flex-1" disabled={busy} confirmLabel={`Reject${reason ? `: ${reason}` : ''}?`} onConfirm={() => run(() => rejectOrder(order, reason || 'Rejected by counter', uid), 'Order rejected').then(onClose)}>
               Reject
             </ConfirmButton>
-            <button type="button" className="btn-primary sm:flex-[2]" disabled={busy || verification.lines.length === 0 || verification.issues.length > 0} onClick={() => run(() => acceptOrder(order, verification, uid), `Accepted · ${formatPaise(verification.totalPaise)}`)}>
-              {busy ? <Loader2 className="size-5 animate-spin" /> : `Accept & send to kitchen · ${formatPaise(verification.totalPaise)}`}
+            <button type="button" className="btn-primary sm:flex-[2]" disabled={busy || verification.lines.length === 0 || verification.issues.length > 0} onClick={() => run(() => acceptOrder(order, verification, uid), `Confirmed · tell the chef · ${formatPaise(verification.totalPaise)}`)}>
+              {busy ? <Loader2 className="size-5 animate-spin" /> : `Confirm order · ${formatPaise(verification.totalPaise)}`}
             </button>
           </div>
         </>
@@ -95,8 +94,7 @@ export function OrderDetailModal({ order, onClose }: { order: Order; onClose: ()
             <BillTable lines={order.verifiedItems} subtotal={order.verifiedSubtotalPaise ?? 0} tax={order.verifiedTaxPaise ?? 0} total={order.verifiedTotalPaise ?? 0} paid={order.paidPaise} />
           )}
           <div className="mt-4 flex flex-wrap gap-2">
-            {canTransition(role, order.status, 'PREPARING') && <button className="btn-secondary" disabled={busy} onClick={() => run(() => markPreparing(order, uid), 'Marked preparing')}>Mark preparing</button>}
-            {canTransition(role, order.status, 'READY') && <button className="btn-secondary" disabled={busy} onClick={() => run(() => markReady(order, uid), 'Marked ready')}>Mark ready</button>}
+            {canTransition(role, order.status, 'READY') && <button className="btn-primary" disabled={busy} onClick={() => run(() => markReady(order, uid), 'Marked ready — call the customer')}>Mark ready</button>}
             {canTransition(role, order.status, 'SERVED') && <button className="btn-primary" disabled={busy} onClick={() => run(() => markServed(order, uid), 'Served')}>Mark served</button>}
             {canTransition(role, order.status, 'CANCELLED') && order.status !== 'SERVED' && (
               <ConfirmButton className="btn-ghost text-danger" disabled={busy} confirmLabel="Cancel this order?" onConfirm={() => run(() => cancelOrder(order, 'Cancelled by counter', uid), 'Order cancelled')}>

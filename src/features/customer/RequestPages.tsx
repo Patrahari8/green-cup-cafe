@@ -24,6 +24,7 @@ function Sent({ title, body }: { title: string; body: string }) {
 
 export function RequestBillPage() {
   const table = useCartStore((state) => state.table);
+  const customerName = useCartStore((state) => state.customerName);
   const [phase, setPhase] = useState<Phase>('idle');
   if (!table) return <NoTable />;
   if (phase === 'sent') return <Sent title="Bill requested" body="Someone from the counter will bring your bill shortly." />;
@@ -32,7 +33,7 @@ export function RequestBillPage() {
     <div className="px-6 pt-10 text-center">
       <span className="mx-auto grid size-16 place-items-center rounded-2xl bg-green-tint text-green-deep"><ReceiptText className="size-8" /></span>
       <h1 className="mt-5 font-display text-[26px] font-semibold">Ready for the bill?</h1>
-      <p className="mt-2 text-ink-soft">We’ll let the counter know {table.label} would like to pay. Pay by cash, UPI or card.</p>
+      <p className="mt-2 text-ink-soft">We’ll let the counter know{customerName.trim() ? `, ${customerName.trim()},` : ''} you’d like to pay. Pay by cash, UPI or card.</p>
       {phase === 'error' && <p role="alert" className="mt-4 rounded-xl bg-danger-tint px-3 py-2 text-sm text-danger">Couldn’t send. Please try again or wave at the counter.</p>}
       <button
         type="button"
@@ -41,7 +42,7 @@ export function RequestBillPage() {
         onClick={async () => {
           setPhase('sending');
           try {
-            await requestBill(table);
+            await requestBill(table, customerName);
             setPhase('sent');
           } catch {
             setPhase('error');
@@ -59,6 +60,7 @@ const QUICK_MESSAGES = ['Water please', 'Extra napkins', 'Cutlery', 'Clean the t
 
 export function RequestHelpPage() {
   const table = useCartStore((state) => state.table);
+  const customerName = useCartStore((state) => state.customerName);
   const [message, setMessage] = useState('');
   const [phase, setPhase] = useState<Phase>('idle');
   if (!table) return <NoTable />;
@@ -68,7 +70,7 @@ export function RequestHelpPage() {
     <div className="px-5 pt-8">
       <span className="grid size-14 place-items-center rounded-2xl bg-green-tint text-green-deep"><BellRing className="size-7" /></span>
       <h1 className="mt-4 font-display text-[26px] font-semibold">Call staff</h1>
-      <p className="mt-1 text-ink-soft">Tell us what you need at {table.label}.</p>
+      <p className="mt-1 text-ink-soft">Tell us what you need — we’ll come to you.</p>
       <div className="mt-5 flex flex-wrap gap-2">
         {QUICK_MESSAGES.map((quick) => (
           <button key={quick} type="button" onClick={() => setMessage(quick)} className={`rounded-full border px-3.5 py-2 text-sm font-medium ${message === quick ? 'border-green bg-green-tint text-green-deep' : 'border-line bg-card text-ink-soft'}`}>
@@ -86,7 +88,7 @@ export function RequestHelpPage() {
         onClick={async () => {
           setPhase('sending');
           try {
-            await requestAssistance(table, message);
+            await requestAssistance(table, customerName, message);
             setPhase('sent');
           } catch {
             setPhase('error');

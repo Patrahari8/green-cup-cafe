@@ -5,19 +5,27 @@ import type {
   OrderLineRequest,
   VerifiedOrderLine,
 } from '@/types/models';
+import { parseLines } from './orderLines';
 
 /**
  * Order lines come from guests. Rules check their shape, but never let one bad
  * document crash a staff screen: drop anything that isn't a well-formed line.
  */
 export function sanitizeLines(raw: unknown): OrderLineRequest[] {
+  if (typeof raw === 'string') return parseLines(raw);
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((line: unknown) => {
     if (!line || typeof line !== 'object') return [];
-    const { itemId, quantity, optionIds } = line as Record<string, unknown>;
+    const { itemId, quantity, options, optionIds } = line as Record<string, unknown>;
     if (typeof itemId !== 'string' || typeof quantity !== 'number') return [];
-    const options = Array.isArray(optionIds) ? optionIds.filter((id): id is string => typeof id === 'string') : [];
-    return [{ itemId, quantity, optionIds: options }];
+    // Legacy array lines (before the string format) may carry `options: "a,b"` or `optionIds: [...]`.
+    const ids =
+      typeof options === 'string'
+        ? options.split(',').filter(Boolean)
+        : Array.isArray(optionIds)
+          ? optionIds.filter((id): id is string => typeof id === 'string')
+          : [];
+    return [{ itemId, quantity, optionIds: ids }];
   });
 }
 

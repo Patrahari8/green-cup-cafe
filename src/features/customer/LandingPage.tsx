@@ -37,8 +37,8 @@ export function LandingPage() {
 
       <section className="relative overflow-hidden px-6 pb-10 pt-6">
         <img src={asset('/images/illustrations/flowers.webp')} alt="" className="pointer-events-none absolute bottom-0 right-0 w-32 opacity-60" />
-        {IS_STATIC ? (
-          // One QR for the whole cafe: order by name, sent to the counter on WhatsApp.
+        {IS_STATIC || table ? (
+          // One QR for the whole cafe: order by name; the counter calls you when it's ready.
           <div className="card relative mx-auto max-w-sm p-5">
             <div className="flex items-start gap-3">
               <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-sage-100 text-forest-800">
@@ -47,17 +47,13 @@ export function LandingPage() {
               <div>
                 <h2 className="font-display text-lg font-semibold">Order from your phone</h2>
                 <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-                  Pick what you’d like, add your name, and send the order to the counter on WhatsApp. We’ll call your name when it’s ready.
+                  {IS_STATIC
+                    ? 'Pick what you’d like, add your name, and send the order to the counter on WhatsApp. We’ll call your name when it’s ready.'
+                    : 'Pick what you’d like and add your name — your order goes straight to the counter. We’ll call your name when it’s ready.'}
                 </p>
               </div>
             </div>
             <Link to="/menu" className="btn-primary mt-4 w-full text-base">Open the menu</Link>
-          </div>
-        ) : table ? (
-          <div className="card relative mx-auto max-w-sm p-5 text-center">
-            <p className="caps-title text-[11px] text-ink-faint">You’re seated at</p>
-            <p className="mt-1 font-display text-3xl font-semibold text-forest-800">{table.label}</p>
-            <Link to="/menu" className="btn-primary mt-5 w-full text-base">Open the menu</Link>
           </div>
         ) : (
           <div className="card relative mx-auto max-w-sm p-5">
@@ -66,9 +62,9 @@ export function LandingPage() {
                 <QrCode className="size-6" />
               </span>
               <div>
-                <h2 className="font-display text-lg font-semibold">Scan the QR on your table</h2>
+                <h2 className="font-display text-lg font-semibold">Scan the QR at the counter</h2>
                 <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-                  Each table has its own code. Scan it with your phone camera to order — no app or sign-up needed.
+                  Scan the Green Cup QR with your phone camera to order — no app or sign-up needed.
                 </p>
               </div>
             </div>

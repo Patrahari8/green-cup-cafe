@@ -24,7 +24,7 @@ interface Swatch {
 }
 
 const BRAND: Swatch[] = [
-  { name: 'Forest 900', token: 'forest-900', hex: '#163319', use: 'Deepest shade, kitchen accents', dark: true },
+  { name: 'Forest 900', token: 'forest-900', hex: '#163319', use: 'Deepest shade, headlines', dark: true },
   { name: 'Forest 800', token: 'forest-800', hex: '#1F4423', use: 'Logo ink, hero band, headings on paper', dark: true },
   { name: 'Forest 700', token: 'forest-700', hex: '#24502A', use: 'Primary actions (“green”)', dark: true },
   { name: 'Forest 600', token: 'forest-600', hex: '#2F6B34', use: 'Hover glow, hero highlight', dark: true },
@@ -190,7 +190,7 @@ export function DesignSystemPage() {
             <Panel title="Form fields">
               <label className="label" htmlFor="ds-name">Your name <span className="text-ink-faint">(optional)</span></label>
               <input id="ds-name" className="field" placeholder="So we can call you" />
-              <label className="label mt-4" htmlFor="ds-note">Note for the kitchen</label>
+              <label className="label mt-4" htmlFor="ds-note">Note for the chef</label>
               <textarea id="ds-note" className="field min-h-20" placeholder="Less spicy, no onion…" />
             </Panel>
             <Panel title="Cart bar">
@@ -204,13 +204,6 @@ export function DesignSystemPage() {
               <div className="mt-4 grid grid-cols-2 gap-3">
                 <button className="btn-secondary"><ReceiptText className="size-4" /> Ask for bill</button>
                 <button className="btn-secondary"><BellRing className="size-4" /> Call staff</button>
-              </div>
-            </Panel>
-            <Panel title="Kitchen ticket (dark surface)">
-              <div className="rounded-2xl border-2 border-amber-400/70 bg-[#2a2216] p-5 text-[#f3ece2]">
-                <div className="flex justify-between"><span className="font-display text-4xl font-semibold">4</span><span className="font-display text-lg">T4-K7Q2</span></div>
-                <p className="mt-3 text-xl"><span className="mr-2 font-bold text-amber-300">2×</span>Masala Chai</p>
-                <p className="mt-3 rounded-lg bg-amber-300 px-3 py-1.5 font-semibold text-[#2a2216]">⚠ Less sugar</p>
               </div>
             </Panel>
           </div>

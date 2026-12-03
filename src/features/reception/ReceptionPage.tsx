@@ -3,15 +3,12 @@ import { BellRing, ReceiptText, Volume2, VolumeX, CheckCheck, Clock } from 'luci
 import { useMenu, useSession } from '@/app/contexts';
 import { StaffLayout } from '@/layouts/StaffLayout';
 import {
-  closeSession,
-  markSessionBillRequested,
   rejectOrder,
   resolveRequest,
   watchActiveOrders,
   watchIncomingOrders,
   watchOpenAssistance,
   watchOpenBillRequests,
-  watchOpenSessions,
   watchOrdersToSettle,
 } from '@/services/staffService';
 import { useNow } from '@/hooks/useNow';
@@ -23,7 +20,7 @@ import { Spinner } from '@/components/Spinner';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { useToast } from '@/store/toastStore';
 import { OrderDetailModal } from './OrderDetailModal';
-import type { AssistanceRequest, BillRequest, Order, TableSession } from '@/types/models';
+import type { AssistanceRequest, BillRequest, Order } from '@/types/models';
 
 export function ReceptionPage() {
   const { staff } = useSession();
@@ -32,7 +29,6 @@ export function ReceptionPage() {
   const [toSettle, setToSettle] = useState<Order[] | null>(null);
   const [bills, setBills] = useState<BillRequest[]>([]);
   const [help, setHelp] = useState<AssistanceRequest[]>([]);
-  const [sessions, setSessions] = useState<TableSession[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [soundOn, setSoundOn] = useState(false);
@@ -52,7 +48,6 @@ export function ReceptionPage() {
       watchOrdersToSettle(setToSettle, onError),
       watchOpenBillRequests(setBills, onError),
       watchOpenAssistance(setHelp, onError),
-      watchOpenSessions(setSessions, onError),
     ];
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
   }, []);
@@ -71,7 +66,6 @@ export function ReceptionPage() {
     () => ({ incoming: incoming ?? [], inProgress: active ?? [], toSettle: toSettle ?? [] }),
     [incoming, active, toSettle],
   );
-  // Orders staff have accepted — the only ones that can keep a table session open.
   const accepted = useMemo(() => [...columns.inProgress, ...columns.toSettle], [columns]);
   const loaded = incoming !== null && active !== null && toSettle !== null;
 
@@ -114,7 +108,7 @@ export function ReceptionPage() {
           >
             {columns.incoming.map((order) => <OrderCard key={order.id} order={order} now={now} onOpen={() => setSelectedId(order.id)} />)}
           </Column>
-          <Column title="In progress" hint="Kitchen & serving" count={columns.inProgress.length}>
+          <Column title="In progress" hint="Being made → ready" count={columns.inProgress.length}>
             {columns.inProgress.map((order) => <OrderCard key={order.id} order={order} now={now} onOpen={() => setSelectedId(order.id)} />)}
           </Column>
           <Column title="To settle" hint="Served, awaiting payment" count={columns.toSettle.length}>
@@ -127,19 +121,13 @@ export function ReceptionPage() {
               now={now}
               onResolveBill={async (request) => {
                 await resolveRequest('billRequests', request.id, uid);
-                const session = sessions.find((s) => s.tableId === request.tableId && s.status === 'OPEN');
-                if (session) await markSessionBillRequested(session.id);
-                showToast(`Bill request for table ${request.tableNumber} done`);
+                showToast(`Bill request from ${request.customerName || 'guest'} done`);
               }}
               onResolveHelp={async (request) => {
                 await resolveRequest('assistanceRequests', request.id, uid);
-                showToast(`Table ${request.tableNumber} helped`);
+                showToast(`${request.customerName || 'Guest'} helped`);
               }}
             />
-            <TablesPanel sessions={sessions} orders={accepted} onClose={async (session) => {
-              await closeSession(session, uid);
-              showToast(`Table ${session.tableNumber} closed`);
-            }} />
           </aside>
         </div>
       )}
@@ -172,10 +160,12 @@ function OrderCard({ order, now, onOpen }: { order: Order; now: number; onOpen: 
   return (
     <button type="button" onClick={onOpen} className={`card block w-full p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md ${order.status === 'PLACED' ? 'border-amber/50' : ''}`}>
       <div className="flex items-center gap-2">
-        <span className="grid size-10 place-items-center rounded-xl bg-green text-lg font-bold text-white">{order.tableNumber}</span>
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-green font-display text-lg font-bold uppercase text-white" aria-hidden>
+          {(order.customerName || '?').trim().charAt(0)}
+        </span>
         <div className="min-w-0 flex-1">
-          <p className="font-display text-[17px] font-semibold leading-tight">{order.orderRef}</p>
-          <p className="truncate text-xs text-ink-faint">{order.customerName || 'Guest'} · {itemCount} item{itemCount > 1 ? 's' : ''}</p>
+          <p className="truncate font-display text-[17px] font-semibold leading-tight">{order.customerName || 'Guest'}</p>
+          <p className="truncate text-xs text-ink-faint">{order.orderRef} · {itemCount} item{itemCount > 1 ? 's' : ''}</p>
         </div>
         <span className={`flex items-center gap-1 text-xs font-semibold ${late ? 'text-danger' : 'text-ink-faint'}`}><Clock className="size-3" />{age}m</span>
       </div>
@@ -216,7 +206,7 @@ function RequestsPanel({
         {bills.map((request) => (
           <li key={request.id} className="flex items-center gap-3 rounded-xl bg-amber-tint/70 px-3 py-2.5">
             <ReceiptText className="size-4 text-amber" />
-            <span className="flex-1 text-sm"><strong>Table {request.tableNumber}</strong> wants the bill <span className="text-ink-faint">· {minutesSince(request.createdAt, now)}m</span></span>
+            <span className="flex-1 text-sm"><strong>{request.customerName || 'A guest'}</strong> wants the bill <span className="text-ink-faint">· {minutesSince(request.createdAt, now)}m</span></span>
             <button type="button" className="btn-secondary min-h-0 px-3 py-1.5 text-xs" onClick={() => onResolveBill(request)}><CheckCheck className="size-3.5" /> Done</button>
           </li>
         ))}
@@ -224,7 +214,7 @@ function RequestsPanel({
           <li key={request.id} className="flex items-center gap-3 rounded-xl bg-green-tint/70 px-3 py-2.5">
             <BellRing className="size-4 text-green-deep" />
             <span className="flex-1 text-sm">
-              <strong>Table {request.tableNumber}</strong> {request.message ? `— ${request.message}` : 'needs help'}
+              <strong>{request.customerName || 'A guest'}</strong> {request.message ? `— ${request.message}` : 'needs help'}
               <span className="text-ink-faint"> · {minutesSince(request.createdAt, now)}m</span>
             </span>
             <button type="button" className="btn-secondary min-h-0 px-3 py-1.5 text-xs" onClick={() => onResolveHelp(request)}><CheckCheck className="size-3.5" /> Done</button>
@@ -235,32 +225,3 @@ function RequestsPanel({
   );
 }
 
-function TablesPanel({ sessions, orders, onClose }: { sessions: TableSession[]; orders: Order[]; onClose: (session: TableSession) => Promise<void> }) {
-  const sorted = [...sessions].sort((a, b) => a.tableNumber - b.tableNumber);
-  return (
-    <section className="card p-4">
-      <h2 className="font-display text-lg font-semibold">Occupied tables</h2>
-      {sorted.length === 0 && <p className="mt-3 text-sm text-ink-faint">No open table sessions.</p>}
-      <ul className="mt-2 divide-y divide-line/60">
-        {sorted.map((session) => {
-          const sessionOrders = orders.filter((o) => o.tableSessionId === session.id);
-          const due = sessionOrders.reduce((sum, o) => sum + Math.max(0, (o.verifiedTotalPaise ?? 0) - o.paidPaise), 0);
-          const settled = sessionOrders.length === 0; // only open (unserved/unpaid) orders are listed
-          return (
-            <li key={session.id} className="flex items-center gap-3 py-2.5">
-              <span className="grid size-9 place-items-center rounded-lg bg-ink/6 font-bold">{session.tableNumber}</span>
-              <div className="flex-1 text-sm">
-                <p className="font-semibold">{settled ? 'All settled' : `${sessionOrders.length} open order${sessionOrders.length > 1 ? 's' : ''}`}</p>
-                <p className="text-xs text-ink-faint">{session.status === 'BILL_REQUESTED' ? 'Bill requested · ' : ''}{due > 0 ? `${formatPaise(due)} due` : 'Nothing due'}</p>
-              </div>
-              <ConfirmButton className="btn-secondary min-h-0 px-3 py-1.5 text-xs" disabled={!settled} confirmLabel="Confirm close" onConfirm={() => onClose(session)}>
-                Close table
-              </ConfirmButton>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="mt-2 text-xs leading-relaxed text-ink-faint">A table can be closed only after every order is served and paid (or cancelled).</p>
-    </section>
-  );
-}

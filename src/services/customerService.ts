@@ -17,6 +17,7 @@ import { db } from '@/firebase/config';
 import { COLLECTIONS, refs } from '@/firebase/collections';
 import { ensureGuestSession } from './authService';
 import type { Order, OrderLineRequest, TableToken } from '@/types/models';
+import { serializeLines } from '@/utils/orderLines';
 
 export interface TableContext extends TableToken {
   token: string;
@@ -59,7 +60,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<string> {
       customerUid: user.uid,
       customerName: input.customerName.trim().slice(0, 40),
       customerNote: input.customerNote.trim().slice(0, 300),
-      items: input.items,
+      items: serializeLines(input.items),
       status: 'PLACED',
       paymentStatus: 'UNPAID',
       open: true,
@@ -117,25 +118,27 @@ export async function cancelMyOrder(orderId: string): Promise<void> {
   });
 }
 
-export async function requestBill(table: TableContext): Promise<void> {
+export async function requestBill(table: TableContext, customerName: string): Promise<void> {
   const user = await ensureGuestSession();
   await addDoc(collection(db, COLLECTIONS.billRequests), {
     tableId: table.tableId,
     tableToken: table.token,
     tableNumber: table.tableNumber,
     customerUid: user.uid,
+    customerName: customerName.trim().slice(0, 40),
     status: 'OPEN',
     createdAt: serverTimestamp(),
   });
 }
 
-export async function requestAssistance(table: TableContext, message: string): Promise<void> {
+export async function requestAssistance(table: TableContext, customerName: string, message: string): Promise<void> {
   const user = await ensureGuestSession();
   await addDoc(collection(db, COLLECTIONS.assistanceRequests), {
     tableId: table.tableId,
     tableToken: table.token,
     tableNumber: table.tableNumber,
     customerUid: user.uid,
+    customerName: customerName.trim().slice(0, 40),
     message: message.trim().slice(0, 200),
     status: 'OPEN',
     createdAt: serverTimestamp(),

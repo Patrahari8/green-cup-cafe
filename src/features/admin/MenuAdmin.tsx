@@ -3,8 +3,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
-import { deleteEntity, publishMenu, saveEntity } from '@/services/menuService';
-import { slugify } from '@/data/menuSource';
+import { deleteEntity, importPrintedMenu, publishMenu, saveEntity } from '@/services/menuService';
+import { entityId } from '@/data/menuSource';
 import { formatPaise, rupeesToPaise } from '@/utils/money';
 import { Modal } from '@/components/Modal';
 import { Spinner } from '@/components/Spinner';
@@ -20,7 +20,7 @@ const ILLUSTRATIONS = ['beans', 'iced-coffee', 'mojito', 'sandwich', 'pasta', 'b
 );
 
 export function MenuAdmin() {
-  const { menu, error, commit } = useAdminMenu();
+  const { menu, error, commit, reload } = useAdminMenu();
   const showToast = useToast((s) => s.show);
   const [editingItem, setEditingItem] = useState<MenuItem | 'new' | null>(null);
   const [editingCategory, setEditingCategory] = useState<Category | 'new' | null>(null);
@@ -43,6 +43,28 @@ export function MenuAdmin() {
 
   if (error) return <p className="rounded-xl bg-danger-tint p-3 text-danger">{error}</p>;
   if (!menu) return <Spinner label="Loading menu" />;
+  if (menu.items.length === 0 && menu.categories.length === 0)
+    return (
+      <div className="card mx-auto max-w-md p-6 text-center">
+        <h2 className="font-display text-xl font-semibold">Start from the printed menu</h2>
+        <p className="mt-2 text-sm text-ink-soft">Loads the 4 sections and 72 items from FINAL GCC MENU.pdf, plus the cafe’s contact details. You can edit everything afterwards.</p>
+        <ConfirmButton
+          className="btn-primary mt-5"
+          confirmLabel="Import 72 items?"
+          onConfirm={async () => {
+            try {
+              const result = await importPrintedMenu();
+              await reload();
+              showToast(`Imported ${result.items} items in ${result.categories} sections`);
+            } catch {
+              showToast('Import failed — check your admin access', 'error');
+            }
+          }}
+        >
+          Import printed menu
+        </ConfirmButton>
+      </div>
+    );
 
   return (
     <div>
@@ -193,7 +215,7 @@ function ItemForm({
   const imagePath = watch('imagePath');
 
   const submit = handleSubmit(async (values) => {
-    let id = item?.id ?? slugify(values.name);
+    let id = item?.id ?? entityId(values.name, 70);
     while (!item && existingIds.has(id)) id = `${id}-x`;
     await onSave({
       id,
@@ -333,7 +355,7 @@ function CategoryForm({
     },
   });
   const submit = handleSubmit((values) =>
-    onSave({ id: category?.id ?? slugify(values.name), ...values, sortOrder: Number(values.sortOrder) }),
+    onSave({ id: category?.id ?? entityId(values.name), ...values, sortOrder: Number(values.sortOrder) }),
   );
 
   return (

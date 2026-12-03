@@ -18,7 +18,6 @@ import { RouteError } from '@/components/RouteError';
 // Staff/admin screens load on demand so a customer's phone only downloads the menu app.
 const StaffLoginPage = lazy(() => import('@/features/staff/StaffLoginPage').then((m) => ({ default: m.StaffLoginPage })));
 const ReceptionPage = lazy(() => import('@/features/reception/ReceptionPage').then((m) => ({ default: m.ReceptionPage })));
-const KitchenPage = lazy(() => import('@/features/kitchen/KitchenPage').then((m) => ({ default: m.KitchenPage })));
 const AdminPage = lazy(() => import('@/features/admin/AdminPage').then((m) => ({ default: m.AdminPage })));
 const PrintQrPage = lazy(() => import('@/features/admin/TablesAdmin').then((m) => ({ default: m.PrintQrPage })));
 const DesignSystemPage = lazy(() => import('@/features/design/DesignSystemPage').then((m) => ({ default: m.DesignSystemPage })));
@@ -46,7 +45,8 @@ const routes = [
   { path: '/staff', element: <Navigate to="/staff/login" replace /> },
   { path: '/staff/login', element: load(<StaffLoginPage />) },
   { path: '/reception', element: load(<RequireRole roles={['ADMIN', 'RECEPTION']}><ReceptionPage /></RequireRole>) },
-  { path: '/kitchen', element: load(<RequireRole roles={['ADMIN', 'RECEPTION', 'KITCHEN']}><KitchenPage /></RequireRole>) },
+  // Two screens only (customer + reception); old /kitchen links go to reception.
+  { path: '/kitchen', element: <Navigate to="/reception" replace /> },
   { path: '/admin/print-qr', element: load(<RequireRole roles={['ADMIN']}><PrintQrPage /></RequireRole>) },
   { path: '/admin/*', element: load(<RequireRole roles={['ADMIN']}><AdminPage /></RequireRole>) },
   { path: '*', element: <EmptyState title="Page not found" action={<a className="btn-secondary" href="/">Go home</a>} /> },
