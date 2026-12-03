@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Printer } from 'lucide-react';
-import { QrCard } from '@/features/admin/QrCard';
-import { STATIC_SETTINGS } from '@/data/staticMenu';
+import { QrPoster } from './QrPoster';
 
 /** One QR for the whole cafe (no table numbers). Print as many copies as needed. */
 export function QrPosterPage() {
   const [copies, setCopies] = useState(1);
   const menuUrl = `${window.location.origin}${window.location.pathname}#/menu`;
   return (
-    <div className="min-h-dvh bg-white p-6">
+    <div className="qr-print-page min-h-dvh bg-white p-6">
       <div className="no-print mb-6 flex flex-wrap items-end gap-3">
         <Link to="/" className="btn-secondary">Back</Link>
         <div>
@@ -21,7 +20,7 @@ export function QrPosterPage() {
       </div>
       <div className="flex flex-wrap gap-6">
         {Array.from({ length: copies }, (_, i) => (
-          <QrCard key={i} url={menuUrl} label="Menu & Order" cafeName={STATIC_SETTINGS.cafeName} />
+          <QrPoster key={i} url={menuUrl} />
         ))}
       </div>
     </div>

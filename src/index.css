@@ -39,6 +39,7 @@
   /* Warm accents — menu illustrations */
   --color-sepia: #a88b6c;
   --color-coffee: #6b4a2e;
+  --color-terracotta: #a5552f; /* 4.5:1 on cream — poster/hero headlines ("Hungry? Thirsty?") */
 
   /* Semantic aliases used by components */
   --color-green: var(--color-forest-700);
@@ -159,6 +160,21 @@
 @media print {
   .no-print {
     display: none !important;
+  }
+  /* One poster per A5 sheet, edge to edge. */
+  @page {
+    size: A5 portrait;
+    margin: 0;
+  }
+  .qr-print-page {
+    padding: 0 !important;
+  }
+  .qr-poster {
+    width: 148mm !important;
+    max-width: none !important;
+    break-after: page;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
   body {
     background: white;

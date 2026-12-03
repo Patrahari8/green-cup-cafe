@@ -44,6 +44,7 @@ When the owner supplies the original vector/PNG logo, replace these files and ke
 | `ink` / `ink-soft` / `ink-faint` | `#1E1B17` / `#5E5448` / `#6F6558` | Text (14.1 / 6.1 / 4.7 : 1 on paper) |
 | `sepia` | `#A88B6C` | Line art, icons |
 | `coffee` | `#6B4A2E` | Warm accent, sparingly |
+| `terracotta` | `#A5552F` | Poster/hero headlines — “Hungry? Thirsty?” (4.5:1 on cream) |
 | `veg` | `#007F00` | VEG mark only |
 | `amber` / `danger` | `#8A5409` / `#A23B2A` | Waiting / errors (≥ 5:1 on their tints) |
 
@@ -68,6 +69,14 @@ closest legal equivalents.
 - `card`, `field`, `label`, `chip`, `leader` (dotted price leader), `caps-title`, `paper-texture`.
 - `Logo`, `VegMark`, `QuantityStepper`, `OrderStatusBadge`, `PaymentBadge`, `Modal` (bottom sheet
   on phones), `EmptyState`, `Spinner`, `OfflineBanner`, `Toaster`.
+
+## QR poster (`/#/qr`)
+
+One QR for the whole cafe, after the owner's “Garden Arch” reference: forest frame, cream arch,
+forest logo, the menu's line “Crafted for your perfect food experience”, **Hungry? Thirsty?**
+(terracotta) **Both?** (forest), “Our Menu”, a forest-on-cream QR (9.4:1, verified to decode),
+“Scan · Choose · Order”, and “Pay at the counter · Cash · UPI · Card”. Sized in container units
+so the preview prints edge-to-edge on A5.
 
 ## Illustration
 

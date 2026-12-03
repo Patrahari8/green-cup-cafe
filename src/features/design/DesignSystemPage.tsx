@@ -46,6 +46,7 @@ const NEUTRALS: Swatch[] = [
 const ACCENTS: Swatch[] = [
   { name: 'Sepia', token: 'sepia', hex: '#A88B6C', use: 'Line illustrations, icons' },
   { name: 'Coffee', token: 'coffee', hex: '#6B4A2E', use: 'Warm accent, sparingly', dark: true },
+  { name: 'Terracotta', token: 'terracotta', hex: '#A5552F', use: '“Hungry? Thirsty?” headlines (4.5:1 on cream)', dark: true },
   { name: 'Veg', token: 'veg', hex: '#007F00', use: 'Veg mark only', dark: true },
   { name: 'Amber', token: 'amber', hex: '#8A5409', use: 'Waiting / attention', dark: true },
   { name: 'Danger', token: 'danger', hex: '#A23B2A', use: 'Reject, cancel, errors', dark: true },
